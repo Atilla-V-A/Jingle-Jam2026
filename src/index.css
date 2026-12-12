@@ -122,3 +122,9 @@ body {
   background: linear-gradient(180deg, #3a2f12, #1d170a);
   box-shadow: inset 0 0 8px rgba(255, 215, 106, 0.45), 0 0 0 1px rgba(255, 215, 106, 0.7), 0 0 12px rgba(255, 215, 106, 0.45);
 }
+
+/* NOVA hologram: soften the video's rectangular edges into the projector beam */
+.holo-figure {
+  -webkit-mask-image: radial-gradient(ellipse 52% 56% at 50% 46%, #000 62%, transparent 100%);
+  mask-image: radial-gradient(ellipse 52% 56% at 50% 46%, #000 62%, transparent 100%);
+}

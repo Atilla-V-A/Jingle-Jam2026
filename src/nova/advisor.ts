@@ -233,7 +233,7 @@ export function afterActionText(prev: SimState, next: SimState, d: ActionDelta):
 
 export function introText(s: SimState): string {
   return [
-    'Görev kontrol, burası NOVA. 🎄 Aurora-26\'dan sesleniyorum.',
+    'Görev kontrol, burası Miku. 🎄 Aurora-26\'dan sesleniyorum.',
     `${s.crew.length} astronotumuz Noel sabahı 06:00 UTC\'ye kadar evde olmalı. Dönüş 120 dk sürüyor, onarım için ${s.mission.departure_deadline_min} dakikamız var.`,
     s.nova_messages.find((m) => m.id === 'nova_01')?.message ?? '',
     'Ben öneririm, karar sizin. Odalara üstteki menüden geçin.',

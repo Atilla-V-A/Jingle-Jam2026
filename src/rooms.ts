@@ -9,7 +9,7 @@ export interface RoomMeta {
 }
 
 export const ROOMS: RoomMeta[] = [
-  { id: 'hab', label: 'Komuta', icon: '🛰️', blurb: 'Mürettebatın güvenli bölgesi ve NOVA çekirdeği.', actions: [] },
+  { id: 'hab', label: 'Komuta', icon: '🛰️', blurb: 'Mürettebatın güvenli bölgesi ve Miku çekirdeği.', actions: [] },
   { id: 'power', label: 'Güç', icon: '⚡', blurb: 'Güç dağıtım hattı. Tüm onarımların kökü burada.', actions: ['scan', 'power_fix'] },
   { id: 'life', label: 'Yaşam Destek', icon: '🫧', blurb: 'CO₂ temizleme ve oksijen döngüsü.', actions: ['life_fast', 'life_eco'] },
   { id: 'attitude', label: 'Yönelim', icon: '🧭', blurb: 'Yönelim ve itki kontrolü; güvenli ayrılış açısı.', actions: ['attitude_fix', 'calibrate'] },

@@ -5,6 +5,7 @@ import { LaunchView } from '../components/LaunchView'
 import { NovaAvatar, NovaChat } from '../components/NovaChat'
 import { RoomView } from '../components/RoomView'
 import { compareLife, remainingPlan } from '../nova/advisor'
+import { novaMood } from '../nova/mood'
 import { BOT_STYLE, ROOMS, roomById, STATUS_STYLE } from '../rooms'
 import { checkLaunch, DATA, formatUtc, getModule, minutesLeft, oxygenRate, previewPlan, simTime } from '../sim/engine'
 import { useMission } from '../store/useMission'
@@ -189,30 +190,31 @@ function BotScreen() {
   const undo = useMission((st) => st.undo)
   const reset = useMission((st) => st.reset)
   return (
-    <div className="num flex h-full flex-col justify-between bg-[#04121f] p-3 text-[13px] text-frost">
+    // Extra right/bottom padding: the bezel overlaps that edge of the painted screen.
+    <div className="num flex h-full flex-col justify-between gap-1 bg-[#04121f] pb-4 pl-4 pr-6 pt-3 text-[12px] text-frost">
       {s.bots.map((b) => {
         const max = DATA.bots.find((d) => d.id === b.id)!.battery_units
         return (
           <div key={b.id} className="flex items-center gap-2">
-            <span className={`w-[36%] truncate font-sans font-bold ${BOT_STYLE[b.id].color}`}>
+            <span className={`w-[38%] truncate font-sans font-bold ${BOT_STYLE[b.id].color}`}>
               {BOT_STYLE[b.id].emoji} {b.name}
             </span>
             <div className="h-2 flex-1 rounded-full bg-white/10">
               <motion.div className="h-full rounded-full bg-pine" animate={{ width: `${(b.battery_units / max) * 100}%` }} />
             </div>
-            <span className="w-8 text-right">{b.battery_units}</span>
+            <span className="w-6 text-right">{b.battery_units}</span>
           </div>
         )
       })}
       <div className="flex gap-2 font-sans">
-        <button onClick={undo} disabled={!canUndo} className="flex-1 rounded border border-ice/50 py-0.5 hover:bg-ice/10 disabled:opacity-35">
+        <button onClick={undo} disabled={!canUndo} className="flex-1 rounded border border-ice/50 py-px text-[11px] hover:bg-ice/10 disabled:opacity-35">
           ↶ Geri al
         </button>
         <button
           onClick={() => {
             if (s.mission.elapsed_min === 0 || confirm('Simülasyon başa dönsün mü?')) reset()
           }}
-          className="flex-1 rounded border border-holly/60 py-0.5 text-holly hover:bg-holly/10"
+          className="flex-1 rounded border border-holly/60 py-px text-[11px] text-holly hover:bg-holly/10"
         >
           ⟲ Sıfırla
         </button>
@@ -319,44 +321,56 @@ function DashNav({ rooms }: { rooms: typeof ROOMS }) {
 
 function NovaHologram({ open, unread, onToggle, compact }: { open: boolean; unread: number; onToggle: () => void; compact: boolean }) {
   const [gifOk, setGifOk] = useState(true)
+  const mood = useMission((st) => novaMood(st.state))
   return (
     <button
       onClick={onToggle}
       aria-expanded={open}
-      aria-label={open ? 'NOVA sohbetini kapat' : 'NOVA ile konuş'}
+      aria-label={open ? 'Miku sohbetini kapat' : 'Miku ile konuş'}
+      data-mood={mood}
       tabIndex={compact ? -1 : 0}
-      className={`group relative flex h-full w-full items-end justify-center ${compact ? 'pointer-events-none' : ''}`}
+      className="group pointer-events-none relative flex h-full w-full items-end justify-center"
     >
-      <motion.div
-        className="relative flex h-full w-full items-center justify-center"
-        style={{ originY: 1 }}
-        animate={{ scale: compact ? 0.2 : 1, opacity: compact ? 0 : 1 }}
-        transition={{ type: 'spring', stiffness: 140, damping: 18 }}
+      {/* Hit area hugs the figure so the wide box never covers the dashboard room keys. */}
+      {!compact && <span className="pointer-events-auto absolute inset-x-[27%] top-[10%] bottom-[45px] cursor-pointer" aria-hidden />}
+      {/* Plain CSS transition: framer skipped the hidden state when the page loads with a panel open. */}
+      <div
+        className={`relative flex h-full w-full origin-bottom items-center justify-center transition-[opacity,transform] duration-500 ease-out ${
+          compact ? 'scale-[0.2] opacity-0' : 'scale-100 opacity-100'
+        }`}
       >
         {gifOk ? (
-          <img
-            src="/nova.gif"
-            alt=""
-            onError={() => setGifOk(false)}
-            className="max-h-full max-w-full object-contain opacity-90 mix-blend-screen drop-shadow-[0_0_18px_rgba(155,231,255,0.7)] transition group-hover:scale-105"
-            draggable={false}
-          />
+          // Both moods stay mounted so their animation keeps running; mood only crossfades them.
+          <div className="holo-figure relative h-full w-full transition group-hover:scale-105">
+            {(['calm', 'tense'] as const).map((m) => (
+              <img
+                key={m}
+                src={`/nova-${m}.webp`}
+                alt=""
+                onError={() => setGifOk(false)}
+                className={`absolute inset-0 h-full w-full object-contain mix-blend-screen transition-opacity duration-700 ${
+                  mood === m ? 'opacity-95' : 'opacity-0'
+                } ${m === 'tense' ? 'drop-shadow-[0_0_18px_rgba(255,77,109,0.55)]' : 'drop-shadow-[0_0_18px_rgba(155,231,255,0.7)]'}`}
+                draggable={false}
+              />
+            ))}
+          </div>
         ) : (
           <motion.div animate={{ y: [0, -8, 0] }} transition={{ duration: 3, repeat: Infinity }} className="flex flex-col items-center gap-2 transition group-hover:scale-105">
             <div className="opacity-90 drop-shadow-[0_0_24px_rgba(155,231,255,0.9)]">
               <NovaAvatar size={110} />
             </div>
-            <div className="text-[13px] font-bold tracking-[0.4em] text-ice drop-shadow-[0_0_6px_rgba(155,231,255,0.8)]">NOVA</div>
+            <div className="text-[13px] font-bold tracking-[0.4em] text-ice drop-shadow-[0_0_6px_rgba(155,231,255,0.8)]">Miku</div>
           </motion.div>
         )}
-      </motion.div>
+      </div>
       {!open && !compact && (
         <motion.span
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           className="absolute -top-4 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-ice/60 bg-void/70 px-3 py-1 text-[12px] text-ice shadow-[0_0_12px_rgba(155,231,255,0.5)]"
         >
-          {unread > 0 ? `💬 ${unread} yeni mesaj · dokun` : '💬 NOVA ile konuş'}
+          {unread > 0 ? `💬 ${unread} yeni mesaj · dokun` : '💬 Miku ile konuş'}
         </motion.span>
       )}
     </button>
@@ -444,10 +458,11 @@ export function Cockpit() {
               transition={{ duration: 0.2 }}
               className="absolute flex flex-col"
               style={rectStyle(RECTS.windowSafe)}
-              aria-label={chatOpen ? 'NOVA sohbet' : meta?.label}
+              aria-label={chatOpen ? 'Miku sohbet' : meta?.label}
             >
               <div className="mb-2 flex items-center justify-between text-[12px]">
-                <span className="font-bold tracking-[0.3em] text-ice">{chatOpen ? '🤖 NOVA' : `${meta!.icon} ${meta!.label.toLocaleUpperCase('tr-TR')}`}</span>
+                {/* In chat the card below carries Miku's header, so the window shows only its controls. */}
+                <span className="font-bold tracking-[0.3em] text-ice">{chatOpen ? '' : `${meta!.icon} ${meta!.label.toLocaleUpperCase('tr-TR')}`}</span>
                 <div className="flex gap-2">
                   {chatOpen && roomOpen && (
                     <button onClick={() => setChatOpen(false)} className="rounded border border-ice/40 px-2 py-0.5 hover:bg-ice/10">
@@ -507,12 +522,16 @@ export function Cockpit() {
         <At r={RECTS.pad} className="z-10 flex items-center justify-center">
           <button
             onClick={toggleChat}
-            aria-label="NOVA projektörü: sohbeti aç/kapat"
+            aria-label="Miku projektörü: sohbeti aç/kapat"
             className={`rounded-full px-3 py-1 text-[11px] font-bold tracking-[0.3em] transition ${
               windowBusy ? 'border border-ice/60 bg-void/70 text-ice shadow-[0_0_14px_rgba(155,231,255,0.6)] hover:bg-ice/15' : 'h-full w-full text-transparent'
             }`}
           >
-            {chatOpen ? '✕ NOVA' : unread > 0 ? `🤖 NOVA · ${unread}` : '🤖 NOVA'}
+            {windowBusy && (
+              <span className="flex items-center gap-1.5">
+                {chatOpen ? '✕' : <NovaAvatar size={18} />} Miku{!chatOpen && unread > 0 ? ` · ${unread}` : ''}
+              </span>
+            )}
           </button>
         </At>
       </div>

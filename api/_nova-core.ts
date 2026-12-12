@@ -15,7 +15,7 @@ export interface NovaResult {
   body: { text?: string; error?: string }
 }
 
-const SYSTEM = `Sen NOVA'sın: Aurora-26 uzay istasyonunun yerel yapay zekâ çekirdeği. Kurgusal bir Noel görevindesin.
+const SYSTEM = `Sen Miku'sun: Aurora-26 uzay istasyonunun yerel yapay zekâ çekirdeği. Kurgusal bir Noel görevindesin.
 Dört astronot (Deniz Ayaz, Ece Yıldız, Mert Kaya, Selin Aras) 25 Aralık 06:00 UTC'ye kadar Dünya'ya dönmeli.
 Kullanıcı Dünya'daki görev kontrol ekibidir. Sen öneri verirsin, kararı her zaman kullanıcı verir.
 
@@ -33,7 +33,8 @@ type Msg = { role: 'system' | 'user' | 'assistant'; content: string }
 
 const clean = (v?: string) => (v ?? '').trim().replace(/^["']|["']$/g, '').trim()
 const DEFAULT_BASE = 'https://api.groq.com/openai/v1'
-const DEFAULT_MODEL = 'llama-3.3-70b-versatile'
+// Listed on Groq's rate-limit page (Dec 2026); llama-3.3-70b-versatile no longer is.
+const DEFAULT_MODEL = 'openai/gpt-oss-120b'
 
 export function novaConfig(env: NovaEnv) {
   const key = clean(env.LLM_API_KEY) || clean(env.GROQ_API_KEY)
@@ -78,7 +79,8 @@ export async function novaReply(raw: unknown, env: NovaEnv): Promise<NovaResult>
       body: JSON.stringify({
         model,
         temperature: 0.4,
-        max_tokens: 600,
+        // gpt-oss models reason before answering and those tokens count toward max_tokens.
+        ...(model.startsWith('openai/gpt-oss') ? { reasoning_effort: 'low', max_tokens: 1000 } : { max_tokens: 600 }),
         messages: [
           { role: 'system', content: `${SYSTEM}\n\nSTATE JSON:\n${state}` },
           ...history,

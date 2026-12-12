@@ -38,7 +38,7 @@ export const RECTS = {
   navLeft: { x: 543, y: 557, w: 172, h: 40 },
   navRight: { x: 885, y: 557, w: 172, h: 40 },
   /** NOVA hologram standing in the projector beam */
-  holo: { x: 660, y: 330, w: 280, h: 270 },
+  holo: { x: 610, y: 240, w: 380, h: 360 }, // 1:1 with the NOVA video crop, bottom on the projector
   /** projector pad */
   pad: { x: 715, y: 600, w: 170, h: 42 },
   /** Earth seen through the left window */
