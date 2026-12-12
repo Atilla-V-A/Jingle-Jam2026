@@ -206,7 +206,8 @@ export function introText(s: SimState): string {
   return [
     'Mission control, this is Miku. 🎄 Calling from Aurora-26.',
     `Our ${s.crew.length} astronauts must be home by 06:00 UTC Christmas morning. The trip takes ${s.mission.return_duration_min} min, so we have ${s.mission.departure_deadline_min} min to repair and separate.`,
-    'You fly ELF-1, the repair drone; SPARK, PATCH and SCOUT ride with it. Every corridor costs time, and oxygen drains the whole time.',
+    'You fly ELF-1, the repair drone; SPARK, PATCH and SCOUT ride with it. A job can only be done in the room ELF-1 is in.',
+    'Important: every trip to another room costs 10 to 30 minutes of our clock and the oxygen we breathe on the way, so plan the route and don\'t wander.',
     s.nova_messages.find((m) => m.id === 'nova_01')?.message ?? '',
     'I suggest; you decide.',
   ].join('\n')

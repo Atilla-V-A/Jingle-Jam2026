@@ -30,14 +30,14 @@ export const RECTS = {
   windowGlass: { x: 360, y: 140, w: 880, h: 414 },
   /** part of the centre window that is never covered by pillars or hanging lights */
   windowSafe: { x: 474, y: 206, w: 652, h: 336 },
-  /** ceiling panel (front) */
-  ceiling: { x: 640, y: 22, w: 320, h: 82 },
   /** ceiling chips either side of the clock: undo / reset / sound */
   ceilLeft: { x: 478, y: 46, w: 150, h: 32 },
   ceilRight: { x: 972, y: 46, w: 150, h: 32 },
   /** dashboard band under the window: room navbar, split around the projector beam */
   navLeft: { x: 543, y: 557, w: 172, h: 40 },
-  navRight: { x: 885, y: 557, w: 172, h: 40 },
+  navRight: { x: 885, y: 557, w: 116, h: 40 },
+  /** the console's own key, apart from the room keys */
+  consoleKey: { x: 1010, y: 551, w: 80, h: 50 },
   /** Miku hologram standing in the projector beam */
   holo: { x: 610, y: 240, w: 380, h: 360 }, // 1:1 with the Miku video crop, bottom on the projector
   /** Miku's chat hologram (front layer): rises out of the projector, stays clear of the room keys */

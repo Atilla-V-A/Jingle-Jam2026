@@ -6,7 +6,7 @@ import { goTo, useNav } from '../nav'
 import { bestPlan } from '../nova/advisor'
 import { novaMood } from '../nova/mood'
 import { BOT_STYLE, ROOMS, roomById, STATUS_STYLE } from '../rooms'
-import { checkLaunch, DATA, formatUtc, getModule, minutesLeft, oxygenRate, shortestPath, simTime } from '../sim/engine'
+import { checkLaunch, DATA, getModule, minutesLeft, oxygenRate, shortestPath } from '../sim/engine'
 import { SoundToggle, useStageScale } from '../station/shared'
 import { StationMap } from '../station/StationMap'
 import { useMission } from '../store/useMission'
@@ -219,16 +219,6 @@ function ForecastScreen() {
 
 /* ---------- front-of-art elements ---------- */
 
-function CeilingClock() {
-  const s = useMission((st) => st.state)
-  return (
-    <div className="flex h-full flex-col items-center justify-center text-center" aria-live="polite">
-      <div className="text-[12px] font-bold tracking-[0.35em] text-ice">🎄 AURORA-26 · MISSION CONTROL</div>
-      <div className="num text-[27px] font-semibold text-frost drop-shadow-[0_0_8px_rgba(155,231,255,0.6)]">{formatUtc(simTime(s))}</div>
-    </div>
-  )
-}
-
 const ceilChip =
   'flex-1 rounded-md border border-ice/40 bg-void/75 text-[12px] font-semibold text-frost/90 shadow-[0_0_10px_rgba(0,0,0,0.6)] hover:border-ice hover:text-frost disabled:opacity-35'
 
@@ -391,7 +381,7 @@ export function Cockpit() {
     return () => window.removeEventListener('keydown', onKey)
   }, [consoleOpen, chatOpen, setRoom])
 
-  const keys = ROOMS.filter((r) => r.id !== 'hab').map((r) => r.id)
+  const keys = ROOMS.filter((r) => r.id !== 'hab' && r.id !== 'launch').map((r) => r.id)
   const gameOn = useNav((n) => n.screenGame) && consoleOpen
   // Dev link ?play=… opens a game already zoomed in.
   const [camInstant] = useState(() => import.meta.env.DEV && new URLSearchParams(location.search).has('play'))
@@ -480,9 +470,6 @@ export function Cockpit() {
           <img src="/cockpit.webp" alt="" width={STAGE_W} height={STAGE_H} className="pointer-events-none absolute inset-0 select-none" draggable={false} />
 
           {/* layer 3: things physically inside the cockpit */}
-          <At r={RECTS.ceiling}>
-            <CeilingClock />
-          </At>
           <At r={RECTS.ceilLeft}>
             <CeilingControls side="left" />
           </At>
@@ -497,6 +484,20 @@ export function Cockpit() {
               <DashNav ids={keys.slice(3)} onConsole={toggleConsole} />
             </At>
           </nav>
+          {/* The console: its own big key, set apart from the room keys */}
+          <At r={RECTS.consoleKey}>
+            <button
+              onClick={toggleConsole}
+              aria-pressed={consoleOpen}
+              aria-label="Cockpit console: console tasks and separation"
+              className={`console-key flex h-full w-full flex-col items-center justify-center rounded-lg text-[10px] font-black uppercase tracking-[0.2em] ${consoleOpen ? 'console-key-on' : ''} ${
+                checkLaunch(useMission.getState().state).ready ? 'animate-pulse' : ''
+              }`}
+            >
+              <span className="text-[18px] leading-none">🎄</span>
+              Console
+            </button>
+          </At>
           <At r={RECTS.holo} className="z-10">
             <NovaHologram open={chatOpen} unread={unread} onToggle={toggleChat} compact={windowBusy} />
           </At>

@@ -34,7 +34,7 @@ describe('render smoke (client)', () => {
       useMission.getState().setRoom(id)
     })
     const { text } = render(<App />)
-    expect(text()).toContain('AURORA-26')
+    expect(text().toUpperCase()).toContain('AURORA-26')
     expect(text()).toContain('Spare time')
     if (id === 'launch') expect(text()).toContain('Departure checklist')
     else if (id === 'hab') expect(text()).toContain('To deadline')
@@ -51,9 +51,9 @@ describe('render smoke (client)', () => {
     useMission.getState().reset()
     const { text } = render(<App />)
     act(() => { useMission.getState().run('nova', 'diagnose') })
-    expect(text()).toContain('22:15')
+    expect(text()).toContain('345')
     act(() => { useMission.getState().travel('power') })
-    expect(text()).toContain('22:25')
+    expect(useMission.getState().state.mission.elapsed_min).toBe(25)
     act(() => {
       for (const st of BEST.slice(2)) {
         const m = useMission.getState()
