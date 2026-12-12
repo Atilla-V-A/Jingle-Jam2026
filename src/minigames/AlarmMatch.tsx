@@ -95,7 +95,7 @@ export function AlarmMatch({ onDone }: { onDone: () => void }) {
               transition={wrong === id ? { duration: 0.35 } : { delay: i * 0.06, duration: 0.25 }}
               whileHover={isRoot || done ? {} : { scale: 1.02 }}
               onAnimationComplete={() => wrong === id && setWrong(null)}
-              className="relative h-[112px] text-left"
+              className="relative h-[112px] w-full cursor-pointer text-left"
             >
               <motion.div
                 key={isRoot ? 'back' : 'front'}

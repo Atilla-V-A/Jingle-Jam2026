@@ -60,7 +60,11 @@ export function speakable(text: string): string {
     .slice(0, 420)
 }
 
+/** The utterance waiting behind the chirp; cleared so a cancelled line never starts late. */
+let pending: ReturnType<typeof setTimeout> | undefined
+
 export function stopSpeaking() {
+  clearTimeout(pending)
   if (voiceSupported()) window.speechSynthesis.cancel()
   useVoice.setState({ speaking: false })
 }
@@ -70,6 +74,7 @@ export function speak(text: string) {
   const line = speakable(text)
   if (!line) return
   const synth = window.speechSynthesis
+  clearTimeout(pending)
   synth.cancel()
   // a tiny two-note chirp before she talks
   tone(1320, 70, 'triangle', 0.08)
@@ -83,7 +88,10 @@ export function speak(text: string) {
   u.volume = 0.95
   u.onstart = () => useVoice.setState({ speaking: true })
   u.onend = u.onerror = () => useVoice.setState({ speaking: false })
-  setTimeout(() => synth.speak(u), 170)
+  pending = setTimeout(() => {
+    synth.resume() // Chrome can leave the queue paused after a cancel
+    synth.speak(u)
+  }, 170)
 }
 
 // Voices load asynchronously in Chrome; touching the list starts the load.

@@ -10,7 +10,6 @@ import type { SimState } from '../sim/types'
 import { sfx } from '../sound'
 import { useMission } from '../store/useMission'
 import { bestPlan, recommend } from './advisor'
-import { speak, stopSpeaking } from './voice'
 
 interface Choice {
   label: string
@@ -79,22 +78,18 @@ export function WhatsNext({ onClose }: { onClose: () => void }) {
   const { say, choices } = useMemo(() => nextChoices(s), [s])
 
   useEffect(() => {
-    speak(say)
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', esc)
     return () => {
       window.removeEventListener('keydown', esc)
-      stopSpeaking()
     }
-    // speak once when opened
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [onClose])
 
-  const choose = (c: Choice) => {
+  const choose = (_c: Choice) => {
     sfx.ok()
     onClose()
-    if (c.actionId && c.botId) useNav.setState({ autoPlay: { botId: c.botId, actionId: c.actionId } })
-    if (c.view && !goTo(c.view)) useNav.setState({ autoPlay: null })
+    useNav.setState({ autoPlay: null })
+    goTo('launch')
   }
 
   return (

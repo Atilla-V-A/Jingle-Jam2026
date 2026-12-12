@@ -53,14 +53,14 @@ export function CrewLayer() {
   const lastDone = useRef(doneCount)
   const busy = playing || !!door || !!talk || next || s.mission.departed
 
-  // after a task: one line from someone (wait for the win stamp)
+  // after a task: one line from someone (after the win stamp and the look at Earth)
   useEffect(() => {
     if (doneCount > lastDone.current) {
       const id = s.completed_action_ids[s.completed_action_ids.length - 1]
       const t = setTimeout(() => {
         const l = afterTask(useMission.getState().state, id)
         pop(l.id, l.text)
-      }, 1600)
+      }, 4800)
       lastDone.current = doneCount
       return () => clearTimeout(t)
     }
@@ -114,7 +114,7 @@ export function CrewLayer() {
                 whileHover={{ y: -10 }}
                 initial={{ y: 22 }}
                 animate={{ y: 22 }}
-                aria-label={`Talk to ${c.name}, ${c.role}`}
+                aria-label={`Talk to ${c.name}`}
                 title={`Talk to ${c.name}`}
                 className="relative h-[74px] w-[64px] overflow-hidden rounded-t-full border-2 border-b-0 bg-void/80"
                 style={{ borderColor: c.color, boxShadow: `0 0 14px ${c.color}55` }}
@@ -241,9 +241,8 @@ function Conversation({ id }: { id: string }) {
         <div className="flex items-start justify-between gap-3">
           <div>
             <div className="text-[18px] font-bold" style={{ color: c.color }}>
-              {c.name} <span className="text-[13px] font-normal text-frost/60">· {c.role}</span>
+              {c.name}
             </div>
-            <div className="text-[11px] text-frost/50">{c.tagline}</div>
           </div>
           <button onClick={close} aria-label="Close" className="rounded px-2 text-frost/60 hover:text-frost">
             ✕

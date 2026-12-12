@@ -1,18 +1,48 @@
 import { motion } from 'framer-motion'
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useState, type CSSProperties } from 'react'
+import { useCrew } from '../crew/CrewLayer'
+import { crewById } from '../crew/crew'
 import { Sparkline } from '../components/Sparkline'
 import { ScreenGame } from '../minigames/MinigameModal'
 import { useNav } from '../nav'
-import { bestPlan } from '../nova/advisor'
 import { pickBot } from '../sim/planner'
-import { roomById, STATUS_STYLE } from '../rooms'
-import { checkLaunch, formatUtc, getModule, minutesLeft, oxygenRate, simTime } from '../sim/engine'
+import { BOT_STYLE, roomById, STATUS_STYLE } from '../rooms'
+import { getModule, minutesLeft } from '../sim/engine'
 import { useMission } from '../store/useMission'
-import { SoundToggle, useContainScale } from './shared'
-import { Ornaments } from './StationMap'
-import { BotPlate, Hotspot, RoomKeys } from './Hotspots'
+import { useContainScale } from './shared'
+import { DeckPlanets, DeckSky } from './DeckSky'
+import { Hotspot, RoomKeys } from './Hotspots'
 
 type Rect = [number, number, number, number]
+
+/** Crew members who stand in a room, full body, in front of the artwork. Click to talk. */
+const STANDING: Record<string, { id: string; src: string; left: number; height: number }> = {
+  power: { id: 'crew_02', src: '/crew/goku.webp', left: 200, height: 560 },
+  life: { id: 'crew_04', src: '/crew/frieren.webp', left: 380, height: 580 },
+  attitude: { id: 'crew_03', src: '/crew/saitama.webp', left: 130, height: 580 },
+}
+
+function StandingCrew({ id, src, left, height }: { id: string; src: string; left: number; height: number }) {
+  const c = crewById(id)
+  return (
+    <div className="group absolute bottom-[10px]" style={{ left }}>
+      <button
+        onClick={() => useCrew.setState({ talk: id, popup: null })}
+        aria-label={`Talk to ${c.name}`}
+        title={`Talk to ${c.name}`}
+        className="relative cursor-pointer transition duration-200 hover:scale-[1.02]"
+      >
+        <img
+          src={src}
+          alt=""
+          style={{ height }}
+          className="w-auto select-none brightness-95 contrast-105 drop-shadow-[0_14px_24px_rgba(0,0,0,0.8)]"
+          draggable={false}
+        />
+      </button>
+    </div>
+  )
+}
 /** Per-room look: accent, artwork, and where the artwork's cut-out screens are (1600×900 stage px). */
 const SCENE: Record<
   string,
@@ -147,7 +177,7 @@ export function RoomPage({ roomId }: { roomId: string }) {
           transition={{ duration: 0.7, ease: [0.4, 0, 0.2, 1] }}
         >
           {/* behind the artwork: what shows through its screens and windows */}
-          {observe && <ObservationSky />}
+          {observe && <DeckSky />}
           {scene.screen && (
             <div className="room-screen absolute" style={box(scene.screen)}>
               {play ? (
@@ -174,24 +204,17 @@ export function RoomPage({ roomId }: { roomId: string }) {
           style={{ pointerEvents: play ? 'none' : undefined }}
           aria-hidden={play ? true : undefined}
         >
-          {/* readability: darken the top behind the bar and tabs */}
-          <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[190px] bg-gradient-to-b from-void/85 to-transparent" />
-
-          <TopBar roomId={roomId} />
+          {/* drawn first: the room keys and task keys sit in front of the character */}
+          {STANDING[roomId] && <StandingCrew {...STANDING[roomId]} />}
+          {observe && <DeckPlanets />}
           <RoomKeys current={roomId} />
-          {observe ? (
-            <section className="panel absolute bottom-8 left-1/2 w-[560px] -translate-x-1/2 p-4 text-center" aria-label="Observation deck">
-              <b className="tracking-[0.25em] text-ice">🔭 OBSERVATION DECK</b>
-              <p className="mt-1 text-[14px] text-frost/75">{meta.blurb}</p>
-            </section>
-          ) : (
+          {!observe && (
             <section aria-label="Tasks in this room">
               <h2 className="sr-only">Tasks in this room</h2>
               {meta.actions.map((id) => {
                 const at = scene.spots?.[id]
                 return at ? <Hotspot key={id} actionId={id} x={at[0]} y={at[1]} onStart={start} /> : null
               })}
-              <BotPlate />
             </section>
           )}
         </motion.div>
@@ -211,49 +234,6 @@ function camera([x, y, w, h]: Rect) {
 }
 
 /** Stars seen through the observation windows. */
-function ObservationSky() {
-  const stars = useMemo(
-    () =>
-      Array.from({ length: 220 }, (_, i) => ({
-        id: i,
-        x: Math.random() * 100,
-        y: Math.random() * 70,
-        s: Math.random() < 0.12 ? 2.4 : Math.random() < 0.5 ? 1.5 : 1,
-        d: 2 + Math.random() * 4,
-      })),
-    [],
-  )
-  return (
-    <div aria-hidden className="absolute inset-0 overflow-hidden bg-[radial-gradient(ellipse_at_60%_25%,#1c2f63_0%,#0a1630_45%,#040814_100%)]">
-      <div className="absolute inset-0 bg-[radial-gradient(520px_260px_at_30%_35%,rgba(180,140,255,0.16),transparent_70%),radial-gradient(420px_220px_at_78%_30%,rgba(47,209,139,0.10),transparent_70%)]" />
-      <div className="star-drift absolute inset-0">
-        {stars.map((st) => (
-          <span
-            key={st.id}
-            className="twinkle absolute rounded-full bg-white"
-            style={{
-              left: `${st.x}%`,
-              top: `${st.y}%`,
-              width: st.s,
-              height: st.s,
-              animationDuration: `${st.d}s`,
-            }}
-          />
-        ))}
-      </div>
-      <div
-        className="absolute rounded-full shadow-[0_0_70px_24px_rgba(127,211,255,0.35)]"
-        style={{
-          left: 980,
-          top: 300,
-          width: 420,
-          height: 420,
-          background: 'radial-gradient(circle at 30% 28%, #bfe9ff 0%, #4fb2ec 18%, #1e6fb8 42%, #0b3a6b 68%, #041a33 100%)',
-        }}
-      />
-    </div>
-  )
-}
 
 /** The room's big wall screen: live status of its system. */
 function ScreenStatus({ roomId }: { roomId: string }) {
@@ -291,90 +271,41 @@ function ScreenStatus({ roomId }: { roomId: string }) {
   )
 }
 
-/** Small desk tablets: health and sensor reading. */
+/** Small desk tablets: bots (SPARK/PATCH/SCOUT) on the left, remaining time on the right. */
 function TabletReadout({ roomId, index }: { roomId: string; index: number }) {
-  const m = useMission((st) => getModule(st.state, roomId))!
-  const ok = m.status === 'nominal'
+  const s = useMission((st) => st.state)
+  const left = minutesLeft(s)
+  if (index === 0) {
+    if (roomId === 'life') {
+      return (
+        <div className="num flex h-full items-center justify-around px-1 text-[10px] font-bold">
+          {s.bots.map((b) => (
+            <span key={b.id} className={BOT_STYLE[b.id].color}>
+              {BOT_STYLE[b.id].emoji} {b.battery_units}
+            </span>
+          ))}
+        </div>
+      )
+    }
+    return (
+      <div className="num flex h-full flex-col justify-center gap-0.5 px-2 text-[10px] leading-tight">
+        {s.bots.map((b) => (
+          <div key={b.id} className="flex items-center justify-between gap-1">
+            <span className={`font-sans font-bold ${BOT_STYLE[b.id].color}`}>
+              {BOT_STYLE[b.id].emoji} {b.name}
+            </span>
+            <span className="font-semibold text-frost">{b.battery_units}</span>
+          </div>
+        ))}
+      </div>
+    )
+  }
   return (
     <div className="num grid h-full place-items-center text-center leading-tight">
-      {index === 0 ? (
-        <div>
-          <div className={`text-[18px] font-bold ${ok ? 'text-pine' : 'text-holly'}`}>{m.health_percent}%</div>
-          <div className="text-[9px] tracking-widest text-frost/60">HEALTH</div>
-        </div>
-      ) : (
-        <div>
-          <div className={`text-[15px] font-bold ${ok ? 'text-pine' : 'text-amber'}`}>
-            {m.reading}
-            <span className="text-[10px]"> {m.unit}</span>
-          </div>
-          <div className="text-[9px] tracking-widest text-frost/60">{m.metric.toUpperCase()}</div>
-        </div>
-      )}
+      <div>
+        <div className={`text-[17px] font-bold ${left < 60 ? 'text-holly' : 'text-ice'}`}>{left} min</div>
+        <div className="text-[9px] tracking-widest text-frost/60">TIME LEFT</div>
+      </div>
     </div>
-  )
-}
-
-function TopBar({ roomId }: { roomId: string }) {
-  const s = useMission((st) => st.state)
-  const canUndo = useMission((st) => st.history.length > 0 && !st.state.mission.departed)
-  const undo = useMission((st) => st.undo)
-  const reset = useMission((st) => st.reset)
-  const meta = roomById(roomId)!
-  const m = getModule(s, roomId)
-  const best = bestPlan(s)
-  const spare = best.launchReady ? s.mission.departure_deadline_min - best.minutes : null
-  const r = s.resources
-  const chip = 'num flex items-center gap-1.5 rounded-lg border border-line bg-void/60 px-3 py-1.5'
-  return (
-    <header className="absolute left-10 right-10 top-10 flex h-[76px] items-center gap-5">
-      <div className="flex items-center gap-3">
-        <span className="text-[40px] leading-none" aria-hidden>
-          {meta.icon}
-        </span>
-        <div>
-          <div className="text-[11px] font-bold tracking-[0.35em] text-ice/80">🎄 AURORA-26 · STATION</div>
-          <h1 className="text-[28px] font-bold leading-tight" style={{ color: 'var(--accent)' }}>
-            {meta.label}
-          </h1>
-          <div className="text-[13px] text-frost/70">📍 ELF-1 is here · {m?.name}</div>
-        </div>
-      </div>
-      <div className="ml-auto flex items-center gap-2 text-[14px]">
-        <span className={chip} title="Station time">
-          🕒 {formatUtc(simTime(s))}
-        </span>
-        <span className={chip} title="Minutes until the departure deadline">
-          ⏱ {minutesLeft(s)} min
-        </span>
-        <span
-          className={`${chip} ${r.energy_units < r.minimum_energy_at_departure ? 'text-holly' : ''}`}
-          title={`Energy (min ${r.minimum_energy_at_departure} at departure)`}
-        >
-          ⚡ {r.energy_units}
-        </span>
-        <span className={`${chip} ${r.oxygen_units < r.minimum_oxygen_at_departure ? 'text-holly' : ''}`} title={`Oxygen, draining ${oxygenRate(s)}/min`}>
-          🫧 {r.oxygen_units} <span className="text-frost/50">−{oxygenRate(s)}/min</span>
-        </span>
-        <span className={`${chip} ${spare === null ? 'border-holly/60 text-holly' : spare < 20 ? 'border-amber/60 text-amber' : 'text-pine'}`}>
-          Spare time {spare === null ? 'NONE' : `${spare} min`}
-        </span>
-        <span className={chip}>
-          <Ornaments ready={checkLaunch(s).ready} />
-        </span>
-        <button onClick={undo} disabled={!canUndo} className={`${chip} font-sans hover:border-ice/60 disabled:opacity-35`}>
-          ↶ Undo
-        </button>
-        <button
-          onClick={() => {
-            if (s.mission.elapsed_min === 0 || confirm('Restart the simulation?')) reset()
-          }}
-          className={`${chip} font-sans text-holly hover:border-holly/60`}
-        >
-          ⟲ Reset
-        </button>
-        <SoundToggle className={chip} />
-      </div>
-    </header>
   )
 }

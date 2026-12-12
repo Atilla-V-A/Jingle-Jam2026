@@ -2,6 +2,8 @@ import { motion } from 'framer-motion'
 import { useEffect, useState } from 'react'
 import { Cockpit } from './cockpit/Cockpit'
 import { Celebration } from './components/Celebration'
+import { StoryIntro } from './components/StoryIntro'
+import { EarthReveal } from './components/EarthProgress'
 import { MinigameModal } from './minigames/MinigameModal'
 import { CrewLayer } from './crew/CrewLayer'
 import { pickBot } from './sim/planner'
@@ -58,6 +60,8 @@ export default function App() {
   useFollowLocation()
   const room = useMission((st) => st.room)
   const departed = useMission((st) => st.state.mission.departed)
+  const storySeen = useMission((st) => st.storySeen)
+  const deepLinked = new URLSearchParams(window.location.search).has('room') || new URLSearchParams(window.location.search).has('game')
   // The observation deck sits next to the cockpit (no corridor) but is its own page.
   const cockpit = roomById(room)?.location === 'hab' && room !== 'observe'
 
@@ -66,11 +70,18 @@ export default function App() {
       {cockpit ? <Cockpit /> : <RoomPage roomId={room} />}
       <DoorTransition />
       <CrewLayer />
+      <EarthReveal />
+      {!storySeen && !deepLinked && <StoryIntro />}
       {gamePreview}
       <Toast />
 
       {departed && (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.2 }} className="holo-scroll fixed inset-0 z-40 overflow-y-auto bg-void/70 p-6 backdrop-blur-sm">
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 1.2 }}
+          className="holo-scroll fixed inset-0 z-40 overflow-y-auto bg-void/70 p-6 backdrop-blur-sm"
+        >
           <div className="mx-auto max-w-5xl">
             <Celebration />
           </div>

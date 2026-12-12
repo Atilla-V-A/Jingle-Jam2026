@@ -28,24 +28,24 @@
     },
     {
       "id": "crew_02",
-      "name": "Ece Yıldız",
-      "role": "Systems Engineer",
+      "name": "Goku",
+      "role": "Power Technician",
       "status": "safe",
-      "family_message": "Leave the tree lights on for me."
+      "family_message": "Chi-Chi, save me a plate. Actually, save me ten."
     },
     {
       "id": "crew_03",
-      "name": "Mert Kaya",
-      "role": "Flight Engineer",
+      "name": "Saitama",
+      "role": "Navigation Officer",
       "status": "safe",
-      "family_message": "I miss hot chocolate."
+      "family_message": "Don't let the supermarket sale end without me."
     },
     {
       "id": "crew_04",
-      "name": "Selin Aras",
-      "role": "Research Specialist",
+      "name": "Frieren",
+      "role": "Life Support Specialist",
       "status": "safe",
-      "family_message": "I have so many stories to tell when I'm home."
+      "family_message": "Tell Fern I'll be home before the soup gets cold."
     }
   ],
   "resources": {

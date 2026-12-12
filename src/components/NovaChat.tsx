@@ -4,7 +4,6 @@ import { goTo } from '../nav'
 import { roomById } from '../rooms'
 import { novaMood } from '../nova/mood'
 import { useNovaStatus } from '../nova/useNovaStatus'
-import { setVoiceOn, speak, stopSpeaking, useVoice, voiceSupported } from '../nova/voice'
 import { useMission } from '../store/useMission'
 
 export const CHIPS = ['Status report', 'What next?', 'Fast or eco?', 'Is comms needed?', 'Ready to separate?']
@@ -49,7 +48,17 @@ export function NovaAvatar({ size = 48 }: { size?: number }) {
 }
 
 /** big: the large hologram version in the cockpit (bigger avatar and text, no panel background). */
-export function NovaChat({ compact = false, fill = false, big = false }: { compact?: boolean; fill?: boolean; big?: boolean }) {
+export function NovaChat({
+  compact = false,
+  fill = false,
+  big = false,
+  onNavigate,
+}: {
+  compact?: boolean
+  fill?: boolean
+  big?: boolean
+  onNavigate?: () => void
+}) {
   const messages = useMission((st) => st.messages)
   const thinking = useMission((st) => st.novaThinking)
   const ask = useMission((st) => st.ask)
@@ -62,25 +71,6 @@ export function NovaChat({ compact = false, fill = false, big = false }: { compa
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' })
   }, [messages.length, thinking])
 
-  // Miku reads out each new message of hers while the chat is open (the open chat is the cockpit's big one).
-  const voiceOn = useVoice((v) => v.on)
-  const speaking = useVoice((v) => v.speaking)
-  const lastSpoken = useRef(messages.length)
-  useEffect(() => {
-    if (messages.length > lastSpoken.current) {
-      const m = messages[messages.length - 1]
-      if (big && m.from === 'nova') speak(m.text)
-    }
-    lastSpoken.current = messages.length
-  }, [messages, big])
-  // Opening the big chat (a click on Miku) is a user gesture, so she can greet with her latest message.
-  useEffect(() => {
-    if (!big) return
-    const last = [...useMission.getState().messages].reverse().find((m) => m.from === 'nova')
-    if (last) speak(last.text)
-    return () => stopSpeaking()
-  }, [big])
-
   const shown = compact ? messages.slice(-3) : messages
   const send = (text: string) => {
     if (thinking) return
@@ -91,32 +81,14 @@ export function NovaChat({ compact = false, fill = false, big = false }: { compa
   return (
     <section className={`${big ? '' : 'panel'} flex flex-col ${fill ? 'h-full' : compact ? 'h-[22rem]' : 'h-[34rem]'}`} aria-label="Miku chat">
       <div className="flex items-center gap-3 border-b border-line px-4 py-3">
-        <motion.div
-          animate={speaking ? { scale: [1, 1.08, 1] } : { scale: 1 }}
-          transition={speaking ? { duration: 0.35, repeat: Infinity } : {}}
-          className={speaking ? 'rounded-full shadow-[0_0_22px_rgba(155,231,255,0.9)]' : ''}
-        >
-          <NovaAvatar size={big ? 84 : compact ? 32 : 40} />
-        </motion.div>
+        <NovaAvatar size={big ? 84 : compact ? 32 : 40} />
         <div>
-          <div className={`font-bold tracking-wide text-ice ${big ? 'text-2xl' : ''}`}>
-            Miku{speaking && <span className="ml-2 text-sm text-ice/70">♪ speaking</span>}
-          </div>
+          <div className={`font-bold tracking-wide text-ice ${big ? 'text-2xl' : ''}`}>Miku</div>
           <div className="text-xs text-frost/60">Local AI core · suggests, you decide</div>
         </div>
-        {big && voiceSupported() && (
-          <button
-            onClick={() => setVoiceOn(!voiceOn)}
-            aria-pressed={voiceOn}
-            className={`ml-auto rounded-full border px-3 py-1 text-[13px] ${voiceOn ? 'border-ice/60 text-ice' : 'border-line text-frost/50'}`}
-            title={voiceOn ? 'Miku reads her messages aloud' : 'Miku is silent'}
-          >
-            {voiceOn ? '🔊 Voice on' : '🔇 Voice off'}
-          </button>
-        )}
         {llm && (
           <span
-            className={`${big && voiceSupported() ? '' : 'ml-auto'} rounded-full border px-2 py-0.5 ${big ? 'mr-12 text-[12px]' : 'text-[10px]'} ${llm.llm ? 'border-pine/50 text-pine' : 'border-amber/50 text-amber'}`}
+            className={`ml-auto rounded-full border px-2 py-0.5 ${big ? 'mr-12 text-[12px]' : 'text-[10px]'} ${llm.llm ? 'border-pine/50 text-pine' : 'border-amber/50 text-amber'}`}
             title={llm.llm ? `Free chat: ${llm.model}` : 'No LLM key; Miku answers with her rule engine'}
           >
             {llm.llm ? '✨ free chat on' : '📡 rule mode'}
@@ -140,15 +112,16 @@ export function NovaChat({ compact = false, fill = false, big = false }: { compa
               >
                 {m.text}
                 <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                  {big && m.from === 'nova' && voiceSupported() && (
-                    <button onClick={() => speak(m.text)} className="text-[12px] text-ice/70 hover:text-ice" aria-label="Read this message aloud">
-                      ▶ listen
-                    </button>
-                  )}
                   {m.from === 'nova' && m.source === 'llm' && <span className="text-[10px] text-ice/70">✨ free chat</span>}
                   {m.from === 'nova' && m.source === 'offline' && <span className="text-[10px] text-amber">📡 offline mode</span>}
                   {m.gotoRoom && m.gotoRoom !== room && roomById(m.gotoRoom) && (
-                    <button onClick={() => goTo(m.gotoRoom!)} className="rounded-full border border-ice/50 px-2.5 py-0.5 text-xs text-ice hover:bg-ice/10">
+                    <button
+                      onClick={() => {
+                        onNavigate?.()
+                        goTo(m.gotoRoom!)
+                      }}
+                      className="rounded-full border border-ice/50 px-2.5 py-0.5 text-xs text-ice hover:bg-ice/10"
+                    >
                       {roomById(m.gotoRoom)!.icon} go to {roomById(m.gotoRoom)!.label} →
                     </button>
                   )}

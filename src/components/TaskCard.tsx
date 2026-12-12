@@ -33,10 +33,13 @@ export function TaskCard({ actionId, onStart }: { actionId: string; onStart: (bo
     .map(([p, q]) => `${q}× ${getPartName(s, p)}`)
     .join(', ')
 
+  const cardClickable = byNova && !done && !excluded && !s.mission.departed
+
   return (
     <motion.article
       layout
-      className={`panel relative p-2.5 ${done ? 'border-pine/60' : excluded ? 'opacity-60' : recommended ? 'border-gold/70 shadow-[0_0_20px_rgba(255,215,106,0.15)]' : ''}`}
+      onClick={cardClickable ? () => pick(NOVA_BOT) : undefined}
+      className={`panel relative p-2.5 ${done ? 'border-pine/60' : excluded ? 'opacity-60' : recommended ? 'border-gold/70 shadow-[0_0_20px_rgba(255,215,106,0.15)]' : ''} ${cardClickable ? 'cursor-pointer hover:border-ice hover:bg-ice/5' : ''}`}
     >
       <div className="flex items-start justify-between gap-2">
         <h3 className="flex items-center gap-1.5 text-[13px] font-semibold leading-tight" title={a.id}>
@@ -85,7 +88,10 @@ export function TaskCard({ actionId, onStart }: { actionId: string; onStart: (bo
         <div className="mt-2">
           {byNova ? (
             <button
-              onClick={() => pick(NOVA_BOT)}
+              onClick={(e) => {
+                e.stopPropagation()
+                pick(NOVA_BOT)
+              }}
               className="w-full rounded-lg border border-ice/60 bg-ice/10 px-2 py-1.5 text-[12px] font-bold hover:bg-ice/20"
             >
               <span className={NOVA_STYLE.color}>{NOVA_STYLE.emoji} Run with Miku</span>

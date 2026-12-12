@@ -31,137 +31,139 @@ export interface CrewMember {
 export const CREW: CrewMember[] = [
   {
     id: 'crew_02',
-    name: 'Ece Yıldız',
-    role: 'Systems Engineer',
-    color: '#ff7ab6',
-    tagline: '27 · İzmir · wired every light on this station (against regulations)',
-    intro: "Ece! Systems engineer. If it hums, blinks or sparks, it's mine. I keep the station's nervous system alive. Well, I did, until tonight.",
+    name: 'Goku',
+    role: 'Power Technician',
+    color: '#ff7a1a',
+    tagline: 'Saiyan raised on Mount Paozu · eats for ten · never quits',
+    intro:
+      "Hey, I'm Goku! I keep the power running up here. Bolts, fuses, big heavy cables: if it needs muscle, that's me. Tonight it all went dark, so... let's fix it together!",
     story: [
       {
-        title: 'The radio',
-        text: "When I was seven my grandpa gave me a broken radio and a screwdriver and said: 'Don't come out until it sings.' It took me three days. It sang a fish-market jingle. I've been fixing things ever since.",
+        title: 'Mount Paozu',
+        text: "Grandpa Gohan found me in the woods when I was a baby, tail and all. He raised me on Mount Paozu and taught me martial arts. I didn't find out I was a Saiyan until way later. My real name is Kakarot, but I like Goku better.",
         unlock: () => true,
         hint: '',
       },
       {
-        title: 'Arda',
-        text: "My little brother Arda is twelve. Every year he leaves the tree lights on all night 'so the satellites can see our house'. He thinks I can see it from here. ...I tell him I can. Tonight I'd really like to check in person.",
+        title: 'Chi-Chi and the boys',
+        text: 'Chi-Chi made me promise: home by Christmas, no fighting, and bring my appetite. Gohan is studying for exams and Goten just wants to spar. I told them a broken power bus is like a strong opponent: you find its weak spot and hit it right there.',
         unlock: (s) => isDone(s, 'power_fix'),
         hint: 'Fix the power bus',
       },
       {
-        title: 'The lights',
-        text: "Mission rules say no decorations near the bus. I hung them anyway, on a separate breaker. When the power died the whole station went dark except for one string of fairy lights. So, technically, I saved Christmas. Don't tell the Commander.",
+        title: 'No shortcuts home',
+        text: "Master Roshi trained me with a turtle shell on my back, so I train up here at night in zero-g. That's why the exercise bike is bent. And no, I can't Instant Transmission us home: I need to lock onto someone's energy, and Earth is too far. So we're doing it your way.",
         unlock: (s) => isDone(s, 'life_fast') || isDone(s, 'life_eco'),
         hint: 'Fix life support',
       },
     ],
     special: {
-      q: 'Who put up all these lights?',
+      q: 'Can you do the Kamehameha?',
       a: () =>
-        "Me! 214 bulbs, 9 strings, one very nervous safety officer. They run on their own breaker, so they're the only thing on Aurora that never broke. Priorities.",
+        "Ka... me... ha... me... nope! Not inside a space station. The Commander said if I blow a hole in the hull I'm walking home. So I just hold the cables really, really tight instead.",
     },
-    home: "Hug Arda, then sit under the tree and finally sleep somewhere that doesn't hum. Mom said 'Leave the tree lights on for me' is now a family motto.",
+    home: 'Food first. Like, a LOT of food. Then a big hug for Chi-Chi, Gohan and Goten. Chi-Chi said: "Save me the fighting. Just come home hungry."',
     calm: [
-      "You're doing great! Systems are listening to you now.",
-      'Every fix makes the hum sound a little happier. Keep going!',
-      "Tip from an engineer: fix the root, not the branches. You're doing exactly that.",
-      'I can see the status lights turning green from here. Love that for us.',
+      "Nice! You're getting stronger every fix.",
+      "This is fun! It's like training, but with wrenches.",
+      "Don't hold back. The station can take it now.",
+      'The power hums way better already. I can feel it!',
     ],
     tense: [
-      'Breathe. Panicked hands drop screwdrivers. One step at a time.',
-      "It's tight, but tight isn't broken. We can still make it!",
-      "Pick the next job and don't look back. I believe in you.",
+      "It's getting tough. That's when you power up, right?",
+      "Don't panic. A real fighter keeps their eyes on the next move.",
+      "We're not beaten yet! One more step, then another.",
     ],
   },
   {
     id: 'crew_03',
-    name: 'Mert Kaya',
-    role: 'Flight Engineer',
-    color: '#ffb347',
-    tagline: '31 · Trabzon · ex-rally driver, flies the capsule home',
-    intro: "Mert, flight engineer. When the clamp lets go, I'm the one steering four people back to Earth. No pressure. Okay, some pressure.",
+    name: 'Saitama',
+    role: 'Navigation Officer',
+    color: '#ffd23f',
+    tagline: 'Hero for fun · City Z · wins every fight with one punch',
+    intro: "Saitama. I'm a hero for fun. Tonight I'm on navigation, so I keep this station pointed the right way. Easy job. Usually.",
     story: [
       {
-        title: 'Gravel and stars',
-        text: "Before space I drove rally cars up the Black Sea hills. Mud, fog, my co-driver screaming 'LEFT FOUR, DON'T CUT!'. A space capsule is honestly calmer. Fewer cows.",
+        title: 'A hero for fun',
+        text: 'I became a hero for fun. Three years of training: a hundred push-ups, a hundred sit-ups, a hundred squats and a ten-kilometre run, every single day. I got strong. I also lost all my hair. Worth it? ...Ask me again later.',
         unlock: () => true,
         hint: '',
       },
       {
-        title: 'The bad simulation',
-        text: "In training I failed one separation sim. Wrong angle, capsule tumbled, the instructor just said 'and now you're a comet'. I never told anyone how much that stuck with me. That's why the gyroscope matters to me so much.",
+        title: 'One punch',
+        text: "Here's my problem: I beat everything with one punch. It gets boring. Tonight is different. You can't punch a control board into working, Genos made me promise not to try. So this time it takes patience. Kinda exciting, actually.",
         unlock: (s) => isDone(s, 'attitude_fix'),
         hint: 'Replace the control board',
       },
       {
-        title: 'Hot chocolate',
-        text: "My mom makes hot chocolate with so much sugar the spoon stands up. Every launch she gives me a thermos, and every launch they confiscate it. This time she said she'll be waiting on the pier with two. I'm flying us home straight, I promise.",
+        title: 'The Christmas sale',
+        text: 'Why do I want to get home so badly? The supermarket in City Z has a Christmas sale tomorrow. Cheap meat, half-price mandarins. Genos will cook and King is bringing his game console. We are not missing that sale.',
         unlock: (s) => isDone(s, 'calibrate'),
         hint: 'Calibrate the gyroscope',
       },
     ],
     special: {
-      q: 'Tell me a joke.',
+      q: 'How did you get so strong?',
       a: () =>
-        "Why did the astronaut break up with the moon? She needed space... but he kept orbiting. ...I'll show myself out. Through the airlock. After separation.",
+        "A hundred push-ups, a hundred sit-ups, a hundred squats, then a ten-kilometre run. Every day. No heating in winter, no air conditioning in summer. ...Nobody ever believes me. You probably don't either.",
     },
-    home: "Two thermoses of my mom's hot chocolate on the pier. Then I'm sleeping for eleven hours. 'I miss hot chocolate' isn't a message, it's a lifestyle.",
+    home: "Make the supermarket sale, eat hot pot with Genos and King, then play games until morning. Peaceful. That's all I want.",
     calm: [
-      'Smooth driving, boss. Keep that line!',
-      "Easy pace, clean moves. That's how you win a rally. And a rescue.",
-      'Every fixed system is one less thing I have to pray to while flying.',
-      "Hey, nice job! If this were a race you'd be on the podium.",
+      "Huh. You're actually pretty good at this.",
+      'Steady. Like training: nothing fancy, just every day.',
+      "We're fine. Keep going, I want to make that sale.",
+      'Not bad. Genos would be taking notes right now.',
     ],
     tense: [
-      "Okay, we're cutting corners now. Not literally. Please don't cut corners literally.",
-      "Clock's ticking, but I've driven worse. Floor it, smartly!",
-      "Stay calm. I've seen panic, it doesn't fix anything. You do.",
+      "Okay. Now it's getting serious.",
+      "Don't panic. Just do the next thing. That's all training is.",
+      "Tight, huh. Well, a hero doesn't quit halfway.",
     ],
   },
   {
     id: 'crew_04',
-    name: 'Selin Aras',
-    role: 'Research Specialist',
-    color: '#8fb8ff',
-    tagline: '29 · Ankara · astronomer, studying the star cluster M4',
-    intro: "Selin, research specialist. I study old stars and read sensor data like bedtime stories. I'll double-check everything before we go.",
+    name: 'Frieren',
+    role: 'Life Support Specialist',
+    color: '#8fe3c8',
+    tagline: 'Elf mage · over a thousand years old · collects useless spells',
+    intro:
+      "Frieren. Elf mage, on life-support duty tonight. I've lived for over a thousand years, so a few hours of repairs is nothing. Still... let's not waste them.",
     story: [
       {
-        title: 'M4',
-        text: 'My research target is M4, a globular cluster seven thousand light-years away. Old stars, older than the Sun by billions of years, packed together like a snow globe. From the observation deck you can almost see it with the naked eye.',
+        title: 'Ten years with Himmel',
+        text: "I once travelled for ten years with Himmel the hero, Heiter the priest and Eisen the warrior. We defeated the Demon King. Ten years is a blink for an elf, so I didn't pay much attention. When Himmel died, I realised I barely knew him. Since then I try to notice people. Like you.",
         unlock: () => true,
         hint: '',
       },
       {
-        title: 'Defne',
-        text: "My daughter Defne is six. Every night on the video call I tell her one story about space. Tonight was supposed to be 'the night the station went dark'. I need a good ending for that one. You're writing it right now.",
+        title: 'Fern',
+        text: "My apprentice Fern scolds me every morning: 'Frieren-sama, you slept in again.' She packed my bag for this mission and wrote 'OXYGEN FIRST' on the lid. She's right, as usual. Don't tell her I said that.",
         unlock: (s) => isDone(s, 'scan'),
         hint: 'Scan the fuse bays',
       },
       {
-        title: 'The robot elf',
-        text: "I started writing a children's book up here: a little repair drone with a Santa hat who flies from room to room saving Christmas. I named it ELF-1. ...Yes. It's about you. Please don't make the ending sad.",
+        title: 'Old stars',
+        text: "Every fifty years there's the Era Meteor Shower. Himmel wanted us to watch it together, so we did, twice. This year I came up here to see M4 instead: stars even older than me. Get us home and I'll watch the next shower with Fern and Stark.",
         unlock: (s) => isDone(s, 'dock_fix'),
         hint: 'Fix the release clamp',
       },
     ],
     special: {
-      q: 'What are you looking at out there?',
+      q: 'What spells do you collect?',
       a: () =>
-        "M4! Near the bright red star Antares. Old stars, tens of thousands of them. Wait until the telescope on the observation deck is online, then I'll show you up close.",
+        'Useless ones, mostly. A spell that makes a field of flowers bloom. A spell that polishes bronze statues. One that turns sweet grapes sour. ...I opened a chest earlier hoping it was a mimic. It was only the first-aid kit. Disappointing.',
     },
-    home: "I have so many stories to tell when I'm home, and Defne wants all of them, in order, tonight. I'll start with the one about you.",
+    home: "Back to Fern and Stark. Fern will say 'you're late' and hand me the soup she kept warm. That's enough of a reward.",
     calm: [
-      "Data looks better every minute. That's a lovely curve.",
-      'Steady and careful. Good science and good repairs look alike.',
-      'Defne would love this part of the story. Keep going!',
-      "The stars aren't going anywhere. Neither are we, until we're ready.",
+      'Good. Slow and steady, like collecting spells.',
+      'Himmel would have liked you. He never gave up on boring jobs either.',
+      'The air is cleaner already. I can tell.',
+      "Don't rush. But don't sleep in, either. Fern taught me that.",
     ],
     tense: [
-      "Numbers are tight. Let's trust the plan and not improvise.",
-      'Focus on what matters for departure. Optional can wait.',
-      'Deep breath. The next right step is enough.',
+      'Our mana is low, so to speak. Spend it only where it matters.',
+      'Panic is a weak spell. Focus on the next step.',
+      'We still have time. Not a thousand years, but enough.',
     ],
   },
 ]
@@ -175,16 +177,13 @@ export function howAreYou(c: CrewMember, s: SimState): string {
   const tight = o2 < 50 || left < 120
   const lines: Record<string, [string, string]> = {
     crew_02: [
-      `Honestly? A bit scared. Oxygen at ${o2}%, ${left} minutes left. But I trust you with the wrench.`,
-      `Pretty good! Oxygen at ${o2}% and ${left} minutes on the clock. The hum sounds healthier already.`,
+      `Kinda tense! Oxygen at ${o2}%, ${left} minutes left. But that's when it gets exciting, right?`,
+      `Great! Oxygen at ${o2}% and ${left} minutes on the clock. I could fix ten more rooms!`,
     ],
-    crew_03: [
-      `Sweating a little. ${left} minutes is a short stage and ${o2}% air isn't a lot. Let's keep it tidy.`,
-      `Chill. ${left} minutes, ${o2}% oxygen. That's a comfortable lead, don't waste it.`,
-    ],
+    crew_03: [`Hmm. ${o2}% oxygen, ${left} minutes. Getting a bit serious.`, `Fine. ${o2}% oxygen, ${left} minutes. Honestly, kind of relaxing.`],
     crew_04: [
-      `I'm counting. ${o2}% oxygen, ${left} minutes. It's tight; please follow the plan.`,
-      `Calm. ${o2}% oxygen and ${left} minutes. Statistically, we're going home.`,
+      `Hm. ${o2}% oxygen, ${left} minutes. For humans, that's tight. Let's not dawdle.`,
+      `Fine. ${o2}% oxygen and ${left} minutes. Practically forever. ...For you, still plenty.`,
     ],
   }
   return lines[c.id][tight ? 0 : 1]
@@ -196,9 +195,9 @@ export function advice(c: CrewMember, s: SimState): string {
   if (!r) return 'Nothing left but to go home. What a night!'
   const what = r.kind === 'task' ? `"${getAction(s, r.actionId)!.name}" in ${roomName(s, r.roomId)}` : `heading to ${roomName(s, r.to)}`
   const voice: Record<string, string> = {
-    crew_02: `If I were holding the wrench: ${what}. Miku agrees, and Miku is never wrong. Mostly.`,
-    crew_03: `Next corner: ${what}. Take the racing line.`,
-    crew_04: `The data says ${what} next. ${r.why}`,
+    crew_02: `Okay, next opponent: ${what}. Miku picked it, so let's go all out!`,
+    crew_03: `Next: ${what}. Simple. Just do it.`,
+    crew_04: `If I were casting the next spell, it would be ${what}. ${r.why}`,
   }
   return voice[c.id]
 }
@@ -212,9 +211,9 @@ export function afterTask(s: SimState, actionId: string): { id: string; text: st
   const name = a?.name ?? 'that job'
   const fixed = m && m.status === 'nominal' ? ` ${m.name} is back online!` : ''
   const lines: Record<string, string[]> = {
-    crew_02: [`"${name}" done!${fixed} You have engineer hands.`, `Yes! "${name}" checked off.${fixed} I'm doing a little dance.`],
-    crew_03: [`Clean run on "${name}".${fixed} Next stage!`, `Boom, "${name}".${fixed} Podium energy.`],
-    crew_04: [`"${name}" complete.${fixed} Writing that into Defne's story.`, `Lovely work on "${name}".${fixed}`],
+    crew_02: [`Wow, "${name}" done!${fixed} You're pretty strong!`, `Yeah! "${name}" checked off.${fixed} Now I'm hungry.`],
+    crew_03: [`"${name}" done.${fixed} One punch. Well, one job.`, `Oh. "${name}" finished already.${fixed} Nice.`],
+    crew_04: [`"${name}" done.${fixed} Fern would call that acceptable.`, `Nicely cast. "${name}" complete.${fixed}`],
   }
   const pool = lines[c.id]
   return { id: c.id, text: pool[Math.floor(Math.random() * pool.length)] }

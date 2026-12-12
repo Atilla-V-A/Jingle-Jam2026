@@ -40,8 +40,10 @@ interface MissionStore {
   lastDelta: ActionDelta | null
   novaThinking: boolean
   skipMinigames: boolean
+  storySeen: boolean
   setRoom: (room: string) => void
   setSkipMinigames: (v: boolean) => void
+  dismissStory: () => void
   run: (botId: string, actionId: string) => Validation
   /** Move ELF-1 to a room (shortest corridor route). Costs sim minutes and O₂. */
   travel: (roomId: string) => Validation
@@ -70,9 +72,11 @@ export const useMission = create<MissionStore>((set, get) => {
     lastDelta: null,
     novaThinking: false,
     skipMinigames: false,
+    storySeen: false,
 
     setRoom: (room) => set({ room }),
     setSkipMinigames: (skipMinigames) => set({ skipMinigames }),
+    dismissStory: () => set({ storySeen: true }),
 
     run: (botId, actionId) => {
       const { state } = get()
@@ -140,6 +144,7 @@ export const useMission = create<MissionStore>((set, get) => {
         room: 'hab',
         log: [{ id: nextId(), time: formatUtc(simTime(s)), kind: 'info', text: 'Simulation reset.' }],
         messages: freshMessages(s),
+        storySeen: false,
       })
     },
 

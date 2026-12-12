@@ -11,11 +11,11 @@ interface Look {
   extra: 'headset' | 'goggles' | 'glasses'
 }
 
-/** Each character's look. Original designs. */
+/** Fallback SVG look per character, used only if the portrait image is missing. */
 const LOOKS: Record<string, Look> = {
-  crew_02: { hair: '#ff7ab6', hairDark: '#c2407f', eyes: '#d23c86', suit: '#f4f1ea', style: 'long', extra: 'headset' },
-  crew_03: { hair: '#ff9a3c', hairDark: '#c4611a', eyes: '#7a4a1f', suit: '#3a5f8f', style: 'spiky', extra: 'goggles' },
-  crew_04: { hair: '#3b4f9a', hairDark: '#232f66', eyes: '#3d8bff', suit: '#5b4a8f', style: 'bob', extra: 'glasses' },
+  crew_02: { hair: '#1c1c22', hairDark: '#000000', eyes: '#1c1c22', suit: '#ff7a1a', style: 'spiky', extra: 'headset' },
+  crew_03: { hair: '#ffe2cf', hairDark: '#e8c4ad', eyes: '#2a1a2e', suit: '#ffd23f', style: 'bob', extra: 'headset' },
+  crew_04: { hair: '#e6e6f0', hairDark: '#a9a9bd', eyes: '#3fae8c', suit: '#f4f1ea', style: 'long', extra: 'headset' },
 }
 
 const INK = '#2a1a2e'
@@ -37,7 +37,7 @@ export function Portrait({ id, mood = 'happy', size = 96, className = '' }: { id
         alt=""
         width={size}
         height={size * 1.1}
-        className={`object-cover ${className}`}
+        className={`object-cover object-top ${className}`}
         style={{ width: size, height: size * 1.1 }}
         onError={() => {
           noImage.add(id)

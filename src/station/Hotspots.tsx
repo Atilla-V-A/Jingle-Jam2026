@@ -156,7 +156,7 @@ export function RoomKeys({ current }: { current: string }) {
             }`}
           >
             <span className="text-[18px] leading-none">{r.icon}</span>
-            <span className="mt-1">{label}</span>
+            <span className="mt-1 font-mono text-[12px] font-extrabold tracking-wide">{label}</span>
             {!here && cost > 0 && <span className="num absolute bottom-0.5 right-1 text-[9px] font-normal text-frost/55">{cost}′</span>}
             <span className={`absolute right-1 top-1 h-1.5 w-1.5 rounded-full ${m ? STATUS_STYLE[m.status].dot : 'bg-white/25'}`} aria-hidden />
           </button>

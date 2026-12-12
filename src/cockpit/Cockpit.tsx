@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { LaunchView } from '../components/LaunchView'
 import { NovaAvatar, NovaChat } from '../components/NovaChat'
 import { goTo, useNav } from '../nav'
@@ -7,7 +7,8 @@ import { bestPlan } from '../nova/advisor'
 import { novaMood } from '../nova/mood'
 import { BOT_STYLE, ROOMS, roomById, STATUS_STYLE } from '../rooms'
 import { checkLaunch, DATA, getModule, minutesLeft, oxygenRate, shortestPath } from '../sim/engine'
-import { SoundToggle, useStageScale } from '../station/shared'
+import { useStageScale } from '../station/shared'
+import { EarthBackdrop } from '../components/EarthProgress'
 import { StationMap } from '../station/StationMap'
 import { useMission } from '../store/useMission'
 import { RECTS, rectStyle, SCREENS, STAGE_H, STAGE_W, type Quad, type Rect } from './layout'
@@ -54,50 +55,10 @@ function cameraOn(r: { x: number; y: number; w: number; h: number }) {
   }
 }
 
+/** Behind the windows: Earth, a little bigger after every finished job. */
 function SpaceBackdrop() {
-  const departed = useMission((st) => st.state.mission.departed)
-  const stars = useMemo(
-    () =>
-      Array.from({ length: 160 }, (_, i) => ({
-        id: i,
-        x: Math.random() * 100,
-        y: Math.random() * 70,
-        s: Math.random() < 0.15 ? 2.5 : Math.random() < 0.5 ? 1.6 : 1,
-        d: 2 + Math.random() * 4,
-      })),
-    [],
-  )
-  return (
-    <div className="absolute inset-0 overflow-hidden bg-[radial-gradient(ellipse_at_70%_20%,#16305e_0%,#0a1630_45%,#050a18_100%)]" aria-hidden>
-      <div className="absolute inset-0 bg-[radial-gradient(600px_300px_at_20%_30%,rgba(47,209,139,0.10),transparent_70%),radial-gradient(500px_260px_at_85%_25%,rgba(180,140,255,0.10),transparent_70%)]" />
-      <div className="star-drift absolute inset-0">
-        {stars.map((st) => (
-          <span
-            key={st.id}
-            className="twinkle absolute rounded-full bg-white"
-            style={{
-              left: `${st.x}%`,
-              top: `${st.y}%`,
-              width: st.s,
-              height: st.s,
-              animationDuration: `${st.d}s`,
-            }}
-          />
-        ))}
-      </div>
-      <motion.div
-        className="absolute rounded-full shadow-[0_0_60px_20px_rgba(127,211,255,0.35)]"
-        style={{
-          ...rectStyle(RECTS.earth),
-          background: 'radial-gradient(circle at 32% 30%, #bfe9ff 0%, #4fb2ec 18%, #1e6fb8 42%, #0b3a6b 68%, #041a33 100%)',
-        }}
-        animate={departed ? { scale: 1.5, x: 60, y: -30 } : { scale: [1, 1.02, 1] }}
-        transition={departed ? { duration: 3, ease: 'easeOut' } : { duration: 8, repeat: Infinity }}
-      >
-        <div className="absolute inset-[18%] rounded-full bg-[radial-gradient(circle_at_40%_45%,rgba(47,209,139,0.55),transparent_45%),radial-gradient(circle_at_65%_65%,rgba(47,209,139,0.4),transparent_35%)]" />
-      </motion.div>
-    </div>
-  )
+  // nudged right and up: the middle of the window is where Miku stands
+  return <EarthBackdrop shift={[360, -40]} />
 }
 
 /* ---------- screens (rendered behind the artwork) ---------- */
@@ -163,7 +124,7 @@ function BotScreen() {
   const bots = useMission((st) => st.state.bots)
   return (
     <div
-      className="num flex h-full flex-col justify-center gap-[11px] overflow-hidden bg-[#04121f] py-3.5 pl-7 pr-10 text-[14px] text-frost"
+      className="num flex h-full flex-col justify-center gap-[7px] overflow-hidden bg-[#04121f] px-6 py-2.5 text-[12px] text-frost"
       aria-label="Bot batteries"
     >
       {bots.map((b) => {
@@ -219,32 +180,6 @@ function ForecastScreen() {
 
 /* ---------- front-of-art elements ---------- */
 
-const ceilChip =
-  'flex-1 rounded-md border border-ice/40 bg-void/75 text-[12px] font-semibold text-frost/90 shadow-[0_0_10px_rgba(0,0,0,0.6)] hover:border-ice hover:text-frost disabled:opacity-35'
-
-function CeilingControls({ side }: { side: 'left' | 'right' }) {
-  const s = useMission((st) => st.state)
-  const canUndo = useMission((st) => st.history.length > 0 && !st.state.mission.departed)
-  const undo = useMission((st) => st.undo)
-  const reset = useMission((st) => st.reset)
-  if (side === 'left')
-    return (
-      <div className="flex h-full gap-1.5">
-        <button onClick={undo} disabled={!canUndo} className={ceilChip}>
-          ↶ Undo
-        </button>
-        <button onClick={() => (s.mission.elapsed_min === 0 || confirm('Restart the simulation?')) && reset()} className={`${ceilChip} text-holly`}>
-          ⟲ Reset
-        </button>
-      </div>
-    )
-  return (
-    <div className="flex h-full gap-1.5">
-      <SoundToggle className={ceilChip} />
-    </div>
-  )
-}
-
 function DashNav({ ids, onConsole }: { ids: string[]; onConsole: () => void }) {
   const s = useMission((st) => st.state)
   const room = useMission((st) => st.room)
@@ -270,7 +205,9 @@ function DashNav({ ids, onConsole }: { ids: string[]; onConsole: () => void }) {
             } ${ready ? 'animate-pulse text-gold' : ''}`}
           >
             <span className="text-[14px] leading-none">{r.icon}</span>
-            <span className="mt-[3px] max-w-full truncate px-0.5">{id === 'observe' ? 'Deck' : id === 'attitude' ? 'Nav' : r.label.split(' ')[0]}</span>
+            <span className="mt-[3px] max-w-full truncate px-0.5 font-mono text-[9.5px] font-extrabold tracking-wide">
+              {id === 'observe' ? 'Deck' : id === 'attitude' ? 'Nav' : r.label.split(' ')[0]}
+            </span>
             <span className={`absolute right-1 top-1 h-1.5 w-1.5 rounded-full ${st ? st.dot : ready ? 'bg-gold' : 'bg-white/25'}`} aria-hidden />
           </button>
         )
@@ -356,12 +293,14 @@ export function Cockpit() {
   const [seen, setSeen] = useState(0)
   // Opened by the ?chat=1 link: show the chat already risen (no animation on first paint).
   const [chatAtLoad] = useState(chatOpen)
+  const [introDone, setIntroDone] = useState(() => chatAtLoad || new URLSearchParams(location.search).has('room'))
 
   const consoleOpen = room === 'launch'
   const windowBusy = chatOpen || consoleOpen
   const unread = chatOpen ? 0 : novaCount - seen
 
   const toggleChat = () => {
+    setIntroDone(true)
     if (!chatOpen && consoleOpen) setRoom('hab')
     setChatOpen((o) => !o)
     setSeen(novaCount)
@@ -470,12 +409,6 @@ export function Cockpit() {
           <img src="/cockpit.webp" alt="" width={STAGE_W} height={STAGE_H} className="pointer-events-none absolute inset-0 select-none" draggable={false} />
 
           {/* layer 3: things physically inside the cockpit */}
-          <At r={RECTS.ceilLeft}>
-            <CeilingControls side="left" />
-          </At>
-          <At r={RECTS.ceilRight}>
-            <CeilingControls side="right" />
-          </At>
           <nav aria-label="Rooms">
             <At r={RECTS.navLeft}>
               <DashNav ids={keys.slice(0, 3)} onConsole={toggleConsole} />
@@ -490,7 +423,7 @@ export function Cockpit() {
               onClick={toggleConsole}
               aria-pressed={consoleOpen}
               aria-label="Cockpit console: console tasks and separation"
-              className={`console-key flex h-full w-full flex-col items-center justify-center rounded-lg text-[10px] font-black uppercase tracking-[0.2em] ${consoleOpen ? 'console-key-on' : ''} ${
+              className={`console-key flex h-full w-full flex-col items-center justify-center rounded-xl border-2 border-gold text-[11px] font-black uppercase tracking-[0.18em] ${consoleOpen ? 'console-key-on' : ''} ${
                 checkLaunch(useMission.getState().state).ready ? 'animate-pulse' : ''
               }`}
             >
@@ -498,8 +431,17 @@ export function Cockpit() {
               Console
             </button>
           </At>
-          <At r={RECTS.holo} className="z-10">
+          {!introDone && !chatOpen && !consoleOpen && <div className="absolute inset-0 z-[9] bg-void/55 backdrop-blur-[1px]" aria-hidden />}
+          <At r={RECTS.holo} className="pointer-events-none z-10">
             <NovaHologram open={chatOpen} unread={unread} onToggle={toggleChat} compact={windowBusy} />
+            {!introDone && !chatOpen && !consoleOpen && (
+              <button
+                onClick={toggleChat}
+                className="pointer-events-auto absolute -top-10 left-1/2 -translate-x-1/2 animate-bounce whitespace-nowrap rounded-full border-2 border-ice bg-void/90 px-4 py-1.5 text-[13px] font-bold text-ice shadow-[0_0_20px_rgba(155,231,255,0.8)]"
+              >
+                👆 Click Miku to start
+              </button>
+            )}
           </At>
           {/* Miku's chat: a large hologram rising out of the projector, in front of the cockpit */}
           <AnimatePresence>
@@ -521,7 +463,7 @@ export function Cockpit() {
                 >
                   ✕
                 </button>
-                <NovaChat fill big />
+                <NovaChat fill big onNavigate={() => setChatOpen(false)} />
               </motion.section>
             )}
           </AnimatePresence>
