@@ -30,7 +30,19 @@ export function NovaChat({ compact = false }: { compact?: boolean }) {
   const room = useMission((st) => st.room)
   const setRoom = useMission((st) => st.setRoom)
   const [input, setInput] = useState('')
+  const [llm, setLlm] = useState<{ llm: boolean; model: string | null } | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    let alive = true
+    fetch('/api/nova')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => alive && setLlm(d ?? { llm: false, model: null }))
+      .catch(() => alive && setLlm({ llm: false, model: null }))
+    return () => {
+      alive = false
+    }
+  }, [])
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' })
@@ -51,6 +63,14 @@ export function NovaChat({ compact = false }: { compact?: boolean }) {
           <div className="font-bold tracking-wide text-ice">NOVA</div>
           <div className="text-xs text-frost/60">Yerel yapay zekâ çekirdeği · öneri verir, karar sizin</div>
         </div>
+        {llm && (
+          <span
+            className={`ml-auto rounded-full border px-2 py-0.5 text-[10px] ${llm.llm ? 'border-pine/50 text-pine' : 'border-amber/50 text-amber'}`}
+            title={llm.llm ? `Serbest sohbet: ${llm.model}` : 'LLM anahtarı yok; NOVA kural motoruyla cevap veriyor'}
+          >
+            {llm.llm ? '✨ serbest sohbet açık' : '📡 kural modu'}
+          </span>
+        )}
       </div>
 
       <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto px-4 py-3" aria-live="polite">

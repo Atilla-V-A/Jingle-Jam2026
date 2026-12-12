@@ -31,8 +31,27 @@ Kurallar:
 
 type Msg = { role: 'system' | 'user' | 'assistant'; content: string }
 
+const clean = (v?: string) => (v ?? '').trim().replace(/^["']|["']$/g, '').trim()
+const DEFAULT_BASE = 'https://api.groq.com/openai/v1'
+const DEFAULT_MODEL = 'llama-3.3-70b-versatile'
+
+export function novaConfig(env: NovaEnv) {
+  const key = clean(env.LLM_API_KEY) || clean(env.GROQ_API_KEY)
+  return {
+    key,
+    baseUrl: (clean(env.LLM_BASE_URL) || DEFAULT_BASE).replace(/\/$/, ''),
+    model: clean(env.LLM_MODEL) || DEFAULT_MODEL,
+  }
+}
+
+/** Health info for the UI. Never includes the key itself. */
+export function novaStatus(env: NovaEnv) {
+  const { key, model } = novaConfig(env)
+  return { llm: key.length > 0, model: key ? model : null }
+}
+
 export async function novaReply(raw: unknown, env: NovaEnv): Promise<NovaResult> {
-  const key = env.LLM_API_KEY || env.GROQ_API_KEY
+  const { key, baseUrl, model } = novaConfig(env)
   if (!key) return { status: 503, body: { error: 'NOVA offline: no LLM key' } }
 
   const body = (typeof raw === 'string' ? safeJson(raw) : raw) as Record<string, unknown> | null
@@ -49,9 +68,6 @@ export async function novaReply(raw: unknown, env: NovaEnv): Promise<NovaResult>
         .slice(-6)
         .map((h) => ({ role: h.role, content: h.content.slice(0, 1500) }))
     : []
-
-  const baseUrl = (env.LLM_BASE_URL || 'https://api.groq.com/openai/v1').replace(/\/$/, '')
-  const model = env.LLM_MODEL || 'llama-3.3-70b-versatile'
 
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), 15_000)
