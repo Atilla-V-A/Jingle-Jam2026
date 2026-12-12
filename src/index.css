@@ -1,0 +1,71 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Space Grotesk", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --color-void: #050a18;
+  --color-deep: #0b1630;
+  --color-panel: #0f1d3d;
+  --color-line: #233a6b;
+  --color-ice: #9be7ff;
+  --color-frost: #dff6ff;
+  --color-pine: #2fd18b;
+  --color-holly: #ff4d6d;
+  --color-amber: #ffb547;
+  --color-violet: #b48cff;
+  --color-gold: #ffd76a;
+}
+
+html, body, #root { min-height: 100%; }
+body {
+  margin: 0;
+  background: var(--color-void);
+  color: var(--color-frost);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Starfield: three layered dot fields + a cold aurora glow */
+.starfield {
+  position: fixed; inset: 0; z-index: -2; pointer-events: none;
+  background:
+    radial-gradient(1200px 600px at 80% -10%, rgba(47, 209, 139, 0.10), transparent 60%),
+    radial-gradient(900px 500px at 0% 0%, rgba(155, 231, 255, 0.08), transparent 60%),
+    radial-gradient(1px 1px at 20px 30px, #fff, transparent),
+    radial-gradient(1px 1px at 120px 80px, #cfe9ff, transparent),
+    radial-gradient(1.5px 1.5px at 200px 160px, #fff, transparent),
+    radial-gradient(1px 1px at 300px 40px, #fff, transparent),
+    radial-gradient(1px 1px at 380px 220px, #9be7ff, transparent),
+    radial-gradient(1.5px 1.5px at 60px 260px, #fff, transparent),
+    var(--color-void);
+  background-size: 100% 100%, 100% 100%, 400px 300px, 400px 300px, 400px 300px, 400px 300px, 400px 300px, 400px 300px, 100% 100%;
+}
+
+.snowflake {
+  position: fixed; top: -2vh; z-index: -1; pointer-events: none;
+  color: rgba(223, 246, 255, 0.7);
+  animation: fall linear infinite;
+}
+@keyframes fall {
+  to { transform: translate3d(var(--drift, 20px), 105vh, 0) rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .snowflake { display: none; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+.panel {
+  background: linear-gradient(180deg, rgba(15, 29, 61, 0.92), rgba(11, 22, 48, 0.92));
+  border: 1px solid var(--color-line);
+  border-radius: 1rem;
+  backdrop-filter: blur(6px);
+}
+
+.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+:focus-visible { outline: 2px solid var(--color-gold); outline-offset: 2px; }
+
+.blink { animation: blink 1.2s steps(2, start) infinite; }
+@keyframes blink { to { visibility: hidden; } }
+
+@keyframes sweep { to { transform: rotate(360deg); } }
