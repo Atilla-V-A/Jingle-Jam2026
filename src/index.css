@@ -69,3 +69,56 @@ body {
 @keyframes blink { to { visibility: hidden; } }
 
 @keyframes sweep { to { transform: rotate(360deg); } }
+
+/* NOVA hologram (cockpit main screen) */
+.holo {
+  background:
+    repeating-linear-gradient(0deg, rgba(155, 231, 255, 0.05) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, rgba(10, 60, 100, 0.55), rgba(6, 34, 61, 0.7));
+  box-shadow: inset 0 0 24px rgba(155, 231, 255, 0.25), 0 0 18px rgba(155, 231, 255, 0.25);
+  text-shadow: 0 0 6px rgba(155, 231, 255, 0.35);
+  backdrop-filter: blur(2px);
+}
+.holo-scroll { scrollbar-width: thin; scrollbar-color: rgba(155, 231, 255, 0.4) transparent; }
+
+/* Full-screen cockpit stage: 16:9, always covers the viewport */
+.stage {
+  --sw: max(1vw, 1.7778vh);
+  width: max(100vw, 177.78vh);
+  height: max(100vh, 56.25vw);
+}
+.holo-panel {
+  background:
+    repeating-linear-gradient(0deg, rgba(155, 231, 255, 0.04) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, rgba(8, 30, 60, 0.9), rgba(5, 18, 40, 0.92));
+  border: 1px solid rgba(155, 231, 255, 0.45);
+  box-shadow: 0 0 30px rgba(155, 231, 255, 0.25), inset 0 0 30px rgba(155, 231, 255, 0.08);
+  backdrop-filter: blur(4px);
+}
+.twinkle { animation: twinkle ease-in-out infinite alternate; }
+@keyframes twinkle { from { opacity: 0.25; } to { opacity: 1; } }
+.star-drift { animation: drift 120s linear infinite; }
+@keyframes drift { from { transform: translateX(0); } to { transform: translateX(-6%); } }
+@media (orientation: portrait) and (max-width: 820px) {
+  .rotate-hint { display: grid; }
+}
+
+/* Window glass turned into a display (sits behind the artwork) */
+.window-glass {
+  background:
+    repeating-linear-gradient(0deg, rgba(155, 231, 255, 0.035) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, rgba(6, 26, 52, 0.88), rgba(4, 16, 36, 0.92));
+  box-shadow: inset 0 0 80px rgba(155, 231, 255, 0.12);
+}
+.window-glass + * .panel, .panel { backdrop-filter: none; }
+
+/* Room keys embedded in the dashboard band */
+.dash-key {
+  background: linear-gradient(180deg, #1b2533, #0d141e);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -2px 4px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(0, 0, 0, 0.55);
+}
+.dash-key:hover { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 -2px 4px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(155, 231, 255, 0.5), 0 0 10px rgba(155, 231, 255, 0.35); }
+.dash-key-active {
+  background: linear-gradient(180deg, #3a2f12, #1d170a);
+  box-shadow: inset 0 0 8px rgba(255, 215, 106, 0.45), 0 0 0 1px rgba(255, 215, 106, 0.7), 0 0 12px rgba(255, 215, 106, 0.45);
+}

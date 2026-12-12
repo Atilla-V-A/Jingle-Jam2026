@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion'
 import { useCallback, useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { BOT_STYLE } from '../rooms'
 import { getAction, getBot, getPartName } from '../sim/engine'
 import { useMission } from '../store/useMission'
@@ -55,7 +56,8 @@ export function MinigameModal({ botId, actionId, onClose }: { botId: string; act
       game = <PartSwap onDone={complete} part={partName} />
   }
 
-  return (
+  // Portal: the cockpit stage is CSS-transformed, which would trap a fixed overlay inside it.
+  return createPortal(
     <div className="fixed inset-0 z-50 grid place-items-center bg-void/80 p-4 backdrop-blur-sm" onClick={onClose}>
       <motion.div
         ref={dialog}
@@ -95,6 +97,7 @@ export function MinigameModal({ botId, actionId, onClose }: { botId: string; act
           </button>
         </div>
       </motion.div>
-    </div>
+    </div>,
+    document.body,
   )
 }

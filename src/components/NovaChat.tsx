@@ -1,9 +1,10 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
 import { roomById } from '../rooms'
+import { useNovaStatus } from '../nova/useNovaStatus'
 import { useMission } from '../store/useMission'
 
-const CHIPS = ['Durum raporu', 'Sıradaki görev?', 'Fast mı Eco mu?', 'İletişim gerekli mi?', 'Fırlatmaya hazır mıyız?']
+export const CHIPS = ['Durum raporu', 'Sıradaki görev?', 'Fast mı Eco mu?', 'İletişim gerekli mi?', 'Fırlatmaya hazır mıyız?']
 
 export function NovaAvatar({ size = 48 }: { size?: number }) {
   return (
@@ -23,26 +24,15 @@ export function NovaAvatar({ size = 48 }: { size?: number }) {
   )
 }
 
-export function NovaChat({ compact = false }: { compact?: boolean }) {
+export function NovaChat({ compact = false, fill = false }: { compact?: boolean; fill?: boolean }) {
   const messages = useMission((st) => st.messages)
   const thinking = useMission((st) => st.novaThinking)
   const ask = useMission((st) => st.ask)
   const room = useMission((st) => st.room)
   const setRoom = useMission((st) => st.setRoom)
   const [input, setInput] = useState('')
-  const [llm, setLlm] = useState<{ llm: boolean; model: string | null } | null>(null)
+  const llm = useNovaStatus()
   const listRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    let alive = true
-    fetch('/api/nova')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => alive && setLlm(d ?? { llm: false, model: null }))
-      .catch(() => alive && setLlm({ llm: false, model: null }))
-    return () => {
-      alive = false
-    }
-  }, [])
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' })
@@ -56,7 +46,7 @@ export function NovaChat({ compact = false }: { compact?: boolean }) {
   }
 
   return (
-    <section className={`panel flex flex-col ${compact ? 'h-[22rem]' : 'h-[34rem]'}`} aria-label="NOVA sohbet">
+    <section className={`panel flex flex-col ${fill ? 'h-full' : compact ? 'h-[22rem]' : 'h-[34rem]'}`} aria-label="NOVA sohbet">
       <div className="flex items-center gap-3 border-b border-line px-4 py-3">
         <NovaAvatar size={compact ? 32 : 40} />
         <div>

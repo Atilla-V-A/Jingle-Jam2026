@@ -9,6 +9,7 @@ import { useMission } from './store/useMission'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 window.HTMLElement.prototype.scrollTo = () => {}
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as never
 window.matchMedia ??= (() => ({ matches: false, addEventListener() {}, removeEventListener() {} })) as never
 
 let container: HTMLDivElement
@@ -17,7 +18,7 @@ function render(node: React.ReactNode) {
   document.body.appendChild(container)
   const root = createRoot(container)
   act(() => root.render(node))
-  return { text: () => container.textContent ?? '', root }
+  return { text: () => document.body.textContent ?? '', root }
 }
 afterEach(() => document.body.replaceChildren())
 
@@ -30,7 +31,7 @@ describe('render smoke (client)', () => {
     const { text } = render(<App />)
     expect(text()).toContain('AURORA-26')
     if (id === 'launch') expect(text()).toContain('Dönüş kontrol listesi')
-    else if (id === 'hab') expect(text()).toContain('İstasyon haritası')
+    else if (id === 'hab') expect(text()).toContain('Ayrılışa kalan')
     else expect(text()).toContain('Bu odadaki görevler')
   })
 

@@ -4,7 +4,6 @@ import { MinigameModal } from '../minigames/MinigameModal'
 import { roomById, STATUS_STYLE } from '../rooms'
 import { getModule } from '../sim/engine'
 import { useMission } from '../store/useMission'
-import { NovaChat } from './NovaChat'
 import { Sparkline } from './Sparkline'
 import { TaskCard } from './TaskCard'
 
@@ -14,6 +13,7 @@ export function RoomView({ roomId }: { roomId: string }) {
   const s = useMission((st) => st.state)
   const skip = useMission((st) => st.skipMinigames)
   const run = useMission((st) => st.run)
+  const setSkip = useMission((st) => st.setSkipMinigames)
   const [pending, setPending] = useState<{ botId: string; actionId: string } | null>(null)
   const meta = roomById(roomId)!
   const m = getModule(s, roomId)!
@@ -23,16 +23,16 @@ export function RoomView({ roomId }: { roomId: string }) {
   const start = (botId: string, actionId: string) => (skip ? run(botId, actionId) : setPending({ botId, actionId }))
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[1fr_380px]">
-      <div className="space-y-5">
-        <motion.section key={m.status} initial={{ opacity: 0.6 }} animate={{ opacity: 1 }} className={`panel border p-5 ${st.bg}`}>
+    <div className="space-y-4">
+      <div className="space-y-3">
+        <motion.section key={m.status} initial={{ opacity: 0.6 }} animate={{ opacity: 1 }} className={`panel border p-3 ${st.bg}`}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <span className="text-4xl" aria-hidden>
+              <span className="text-2xl" aria-hidden>
                 {meta.icon}
               </span>
               <div>
-                <h1 className="text-2xl font-bold">{m.name}</h1>
+                <h1 className="text-lg font-bold">{m.name}</h1>
                 <p className="text-sm text-frost/70">{meta.blurb}</p>
               </div>
             </div>
@@ -41,10 +41,10 @@ export function RoomView({ roomId }: { roomId: string }) {
             </div>
           </div>
 
-          <div className="mt-5 grid gap-4 sm:grid-cols-[1fr_1.4fr]">
+          <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_1.4fr]">
             <div>
               <div className="text-xs uppercase tracking-wider text-frost/60">Sağlık</div>
-              <div className="num text-3xl font-semibold">%{m.health_percent}</div>
+              <div className="num text-xl font-semibold">%{m.health_percent}</div>
               <div className="mt-1 h-2 rounded-full bg-white/10">
                 <motion.div className={`h-full rounded-full ${st.dot}`} animate={{ width: `${m.health_percent}%` }} />
               </div>
@@ -78,7 +78,13 @@ export function RoomView({ roomId }: { roomId: string }) {
         </motion.section>
 
         <section aria-label="Görevler">
-          <h2 className="mb-3 text-lg font-semibold">Bu odadaki görevler</h2>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold">Bu odadaki görevler</h2>
+            <label className="flex items-center gap-2 text-xs text-frost/70">
+              <input type="checkbox" checked={skip} onChange={(e) => setSkip(e.target.checked)} className="accent-ice" />
+              Mini oyunları atla
+            </label>
+          </div>
           {meta.actions.length === 0 ? (
             <p className="text-frost/60">Bu modülde onarım görevi yok.</p>
           ) : (
@@ -91,9 +97,6 @@ export function RoomView({ roomId }: { roomId: string }) {
         </section>
       </div>
 
-      <aside className="lg:sticky lg:top-28 lg:self-start">
-        <NovaChat compact />
-      </aside>
 
       {pending && <MinigameModal {...pending} onClose={() => setPending(null)} />}
     </div>
