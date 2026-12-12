@@ -1,7 +1,19 @@
 import { create } from 'zustand'
 import { afterActionText, introText } from '../nova/advisor'
 import { askNova } from '../nova/chat'
-import { applyAction, createInitialState, depart as departState, formatUtc, getAction, getBot, simTime, validateAction } from '../sim/engine'
+import {
+  applyAction,
+  applyTravel,
+  createInitialState,
+  depart as departState,
+  formatUtc,
+  getAction,
+  getBot,
+  roomName,
+  simTime,
+  validateAction,
+  validateTravel,
+} from '../sim/engine'
 import type { ActionDelta, SimState, Validation } from '../sim/types'
 
 export interface ChatMessage {
@@ -31,6 +43,8 @@ interface MissionStore {
   setRoom: (room: string) => void
   setSkipMinigames: (v: boolean) => void
   run: (botId: string, actionId: string) => Validation
+  /** Move ELF-1 to a room (shortest corridor route). Costs sim minutes and O₂. */
+  travel: (roomId: string) => Validation
   undo: () => void
   reset: () => void
   depart: () => boolean
@@ -42,7 +56,7 @@ let seq = 0
 const nextId = () => ++seq
 
 function freshMessages(s: SimState): ChatMessage[] {
-  return [{ id: nextId(), from: 'nova', text: introText(s), gotoRoom: 'power', source: 'rules' }]
+  return [{ id: nextId(), from: 'nova', text: introText(s), gotoRoom: 'launch', source: 'rules' }]
 }
 
 export const useMission = create<MissionStore>((set, get) => {
@@ -50,7 +64,7 @@ export const useMission = create<MissionStore>((set, get) => {
   return {
     state: initial,
     history: [],
-    log: [{ id: nextId(), time: formatUtc(simTime(initial)), text: 'Görev kontrol bağlantısı kuruldu.', kind: 'info' }],
+    log: [{ id: nextId(), time: formatUtc(simTime(initial)), text: 'Mission control link established.', kind: 'info' }],
     messages: freshMessages(initial),
     room: 'hab',
     lastDelta: null,
@@ -64,11 +78,11 @@ export const useMission = create<MissionStore>((set, get) => {
       const { state } = get()
       const v = validateAction(state, botId, actionId)
       const time = formatUtc(simTime(state))
-      const bot = getBot(state, botId)?.name ?? botId
+      const bot = getBot(state, botId)?.name ?? botId.toUpperCase()
       const action = getAction(state, actionId)?.name ?? actionId
       if (!v.ok) {
         set((st) => ({
-          log: [...st.log, { id: nextId(), time, kind: 'error', text: `Reddedildi: ${bot} → "${action}". ${v.reasons.join(' ')}` }],
+          log: [...st.log, { id: nextId(), time, kind: 'error', text: `Rejected: ${bot} → "${action}". ${v.reasons.join(' ')}` }],
         }))
         return v
       }
@@ -77,8 +91,26 @@ export const useMission = create<MissionStore>((set, get) => {
         state: next,
         history: [...st.history, state],
         lastDelta: delta,
-        log: [...st.log, { id: nextId(), time, kind: 'ok', text: `${bot} → "${action}" (${delta.minutes} dk)` }],
+        log: [...st.log, { id: nextId(), time, kind: 'ok', text: `${bot} → "${action}" (${delta.minutes} min)` }],
         messages: [...st.messages, { id: nextId(), from: 'nova', text: afterActionText(state, next, delta), source: 'rules' }],
+      }))
+      return v
+    },
+
+    travel: (roomId) => {
+      const { state } = get()
+      const v = validateTravel(state, roomId)
+      const time = formatUtc(simTime(state))
+      if (!v.ok) {
+        set((st) => ({ log: [...st.log, { id: nextId(), time, kind: 'error', text: `Can't move: ${v.reasons.join(' ')}` }] }))
+        return v
+      }
+      const { state: next, delta } = applyTravel(state, roomId)
+      set((st) => ({
+        state: next,
+        history: [...st.history, state],
+        // Moving is shown by the door; it only goes to the mission log, not into Miku's chat.
+        log: [...st.log, { id: nextId(), time, kind: 'info', text: `ELF-1 → ${roomName(next, roomId)} (${delta.minutes} min)` }],
       }))
       return v
     },
@@ -91,8 +123,11 @@ export const useMission = create<MissionStore>((set, get) => {
         state: prev,
         history: st.history.slice(0, -1),
         lastDelta: null,
-        log: [...st.log, { id: nextId(), time: formatUtc(simTime(prev)), kind: 'info', text: 'Son komut geri alındı.' }],
-        messages: [...st.messages, { id: nextId(), from: 'nova', text: 'Son komutu geri aldım. Kaynaklar ve saat önceki duruma döndü.', source: 'rules' }],
+        log: [...st.log, { id: nextId(), time: formatUtc(simTime(prev)), kind: 'info', text: 'Last command undone.' }],
+        messages: [
+          ...st.messages,
+          { id: nextId(), from: 'nova', text: 'I undid the last command. Clock, location and resources are back where they were.', source: 'rules' },
+        ],
       }))
     },
 
@@ -103,7 +138,7 @@ export const useMission = create<MissionStore>((set, get) => {
         history: [],
         lastDelta: null,
         room: 'hab',
-        log: [{ id: nextId(), time: formatUtc(simTime(s)), kind: 'info', text: 'Simülasyon sıfırlandı.' }],
+        log: [{ id: nextId(), time: formatUtc(simTime(s)), kind: 'info', text: 'Simulation reset.' }],
         messages: freshMessages(s),
       })
     },
@@ -115,7 +150,7 @@ export const useMission = create<MissionStore>((set, get) => {
         set((st) => ({
           state: next,
           history: [...st.history, state],
-          log: [...st.log, { id: nextId(), time: formatUtc(simTime(next)), kind: 'ok', text: 'Kapsül ayrıldı! Dünya\'ya dönüş başladı.' }],
+          log: [...st.log, { id: nextId(), time: formatUtc(simTime(next)), kind: 'ok', text: 'Capsule separated! Heading home to Earth.' }],
         }))
         return true
       } catch {
@@ -123,8 +158,7 @@ export const useMission = create<MissionStore>((set, get) => {
       }
     },
 
-    novaSay: (text, gotoRoom) =>
-      set((st) => ({ messages: [...st.messages, { id: nextId(), from: 'nova', text, gotoRoom, source: 'rules' }] })),
+    novaSay: (text, gotoRoom) => set((st) => ({ messages: [...st.messages, { id: nextId(), from: 'nova', text, gotoRoom, source: 'rules' }] })),
 
     ask: async (text) => {
       const trimmed = text.trim()

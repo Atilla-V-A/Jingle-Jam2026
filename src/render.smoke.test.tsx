@@ -22,33 +22,48 @@ function render(node: React.ReactNode) {
 }
 afterEach(() => document.body.replaceChildren())
 
-const FAST = [['scout','scan'],['spark','power_fix'],['patch','life_fast'],['spark','attitude_fix'],['scout','calibrate'],['patch','dock_fix'],['scout','verify']]
+import { BEST } from './sim/fixtures'
 
 describe('render smoke (client)', () => {
   it.each(ROOMS.map((r) => [r.id, r.label]))('room %s renders', (id) => {
     useMission.getState().reset()
-    act(() => useMission.getState().setRoom(id))
+    // Room pages follow ELF-1, so move it there first (the cockpit and its console need no trip).
+    const loc = ROOMS.find((r) => r.id === id)!.location
+    act(() => {
+      if (loc !== 'hab') useMission.getState().travel(loc)
+      useMission.getState().setRoom(id)
+    })
     const { text } = render(<App />)
     expect(text()).toContain('AURORA-26')
-    if (id === 'launch') expect(text()).toContain('Dönüş kontrol listesi')
-    else if (id === 'hab') expect(text()).toContain('Ayrılışa kalan')
-    else expect(text()).toContain('Bu odadaki görevler')
+    expect(text()).toContain('Spare time')
+    if (id === 'launch') expect(text()).toContain('Departure checklist')
+    else if (id === 'hab') expect(text()).toContain('To deadline')
+    else if (id === 'observe') expect(text()).toContain('OBSERVATION DECK')
+    else expect(text()).toContain('Tasks in this room')
   })
 
-  it.each(['scan', 'power_fix', 'life_fast', 'calibrate', 'verify'])('minigame %s renders', (a) => {
+  it.each(['diagnose', 'scan', 'power_fix', 'life_fast', 'attitude_fix', 'calibrate', 'dock_fix', 'verify', 'comms_fix'])('minigame %s renders', (a) => {
     const { text } = render(<MinigameModal botId="scout" actionId={a} onClose={() => {}} />)
-    expect(text()).toContain('GÖREVDE')
+    expect(text()).toContain('ON THE JOB')
   })
 
   it('HUD reflects a run; celebration after depart', async () => {
     useMission.getState().reset()
     const { text } = render(<App />)
-    act(() => { useMission.getState().run('scout', 'scan') })
+    act(() => { useMission.getState().run('nova', 'diagnose') })
     expect(text()).toContain('22:15')
-    act(() => { for (const [b, a] of FAST.slice(1)) useMission.getState().run(b, a) })
+    act(() => { useMission.getState().travel('power') })
+    expect(text()).toContain('22:25')
+    act(() => {
+      for (const st of BEST.slice(2)) {
+        const m = useMission.getState()
+        if ('travelTo' in st) m.travel(st.travelTo)
+        else m.run(st.botId, st.actionId)
+      }
+    })
     act(() => { useMission.getState().depart(); useMission.getState().setRoom('launch') })
     await act(() => new Promise((r) => setTimeout(r, 600)))
-    expect(text()).toContain('Mutlu Noeller')
-    expect(text()).toContain('Sıcak çikolatayı özledim')
+    expect(text()).toContain('Merry Christmas')
+    expect(text()).toContain('I miss hot chocolate')
   })
 })

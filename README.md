@@ -1,48 +1,55 @@
-# Aurora-26 · NOVA Görev Kontrol 🎄🚀
+# Aurora-26 · NOVA Mission Control 🎄🚀
 
 **Jingle Web Jam 2026 — Mission: Home for Christmas**
 
-24 Aralık 22:00 UTC. Aurora-26 istasyonunda dört astronot Noel'i evde geçirmek istiyor; ama güç, yaşam destek ve yönelim sistemleri arızalı. Siz Dünya'daki görev kontrolsünüz. İstasyonun yapay zekâ çekirdeği **NOVA** ile konuşun, odaları gezin, robotlara görev verin ve 360 simülasyon dakikası içinde kapsülü ayırın.
+24 December, 22:00 UTC. Four astronauts on Aurora-26 want to be home for Christmas, but the station's power, life support and attitude control have failed and the capsule can't separate. You are mission control on Earth, flying the repair drone **ELF-1** through the station with three micro-bots on board. Talk to **NOVA**, the station AI, move between rooms, assign bots to repairs and separate the capsule within 360 sim-minutes.
 
-## Nasıl oynanır
+## How to play
 
-1. **Komuta** ekranında NOVA durumu özetler ve ilk görevi önerir. NOVA öneri verir, karar sizindir.
-2. Üst menüden bir **odaya** geçin: Güç, Yaşam Destek, Yönelim, Ayrılış Kilidi, İletişim.
-3. Görev kartında bir **robot** seçin: SPARK (elektrik), PATCH (mekanik) veya SCOUT (teşhis ve kalibrasyon).
-4. Kısa bir **onarım mini oyununu** tamamlayın. Görev süre, enerji, oksijen, batarya ve parça harcar.
-5. Geçersiz komutlar hiçbir kaynak harcamaz; nedenleri gösterilir.
-6. **Fırlatma** ekranındaki kontrol listesinin tamamı yeşil olunca ayrılışı onaylayın.
+1. Start in the **Cockpit**. Open the **Console** and let NOVA diagnose the alarms.
+2. **Travel** between rooms (route HUD at the top left, or "Travel here" in a room view). Every corridor costs 10 sim-minutes, and oxygen drains the whole time.
+3. On a task card, pick a **bot**: SPARK (electrical), PATCH (mechanical) or SCOUT (diagnostics & calibration). Finish the short mini-game.
+4. Every fixed system lights an ornament. When all four are lit and the final check is done, go back to the cockpit and **separate**.
+5. Invalid commands cost nothing and explain why. Undo and Reset are always available. The sim clock only moves on tasks and trips.
 
-Geri al ve sıfırla her zaman kullanılabilir. Simülasyon saati gerçek saatten bağımsızdır.
+The mission scheme (rooms, tasks, numbers, best route) is in [MISSION_SCHEME.md](MISSION_SCHEME.md).
 
-## Özellikler
+## Code map
 
-- **Saf TypeScript simülasyon motoru** (`src/sim/engine.ts`): yetenek, bağımlılık, alternatif görev, stok, batarya, enerji ve süre kontrolleri; oksijen hızının değişmesi; ayrılış koşulları.
-- **NOVA danışmanı** (`src/nova/advisor.ts`): bir sonraki görevi önerir, hızlı ve düşük güç planlarını sayılarla karşılaştırır, risklerde uyarır ama engellemez.
-- **Hibrit sohbet**: bilinen sorular kural motoruyla cevaplanır; serbest sorular sunucu tarafındaki LLM proxy'sine gider (`api/nova.ts`). LLM yoksa NOVA "çevrimdışı mod"a düşer, oyun çalışmaya devam eder.
-- **5 mini oyun**: sigorta taraması, kablo bağlama, parça değiştirme, yönelim kalibrasyonu, dönüş kontrol listesi.
-- **Erişilebilirlik**: klavyeyle gezinme, `aria-live` NOVA mesajları, renge ek olarak ikon ve metin, `prefers-reduced-motion` desteği, mini oyunları atlama seçeneği.
+| Path | What it is | Edit when… |
+|---|---|---|
+| `src/space_station.json` | **All mission numbers**: rooms, corridors, tasks, costs, parts, resources | tuning the game |
+| `src/sim/engine.ts` | Pure rules: travel, task validation, costs, departure check | changing a rule |
+| `src/sim/planner.ts` | Fastest route from any state; drives spare time, NOVA hints, doomed-run warning | rarely |
+| `src/nova/advisor.ts`, `chat.ts` | Miku's wording (the station AI, called NOVA in the dataset) and keyword intents | changing what Miku says |
+| `src/store/useMission.ts` | Zustand store: `run`, `travel`, `undo`, `reset`, `depart` | wiring a new UI |
+| `src/minigames/MinigameModal.tsx` | `GAMES` table: task id → mini-game | swapping mini-games |
+| `src/cockpit/` | Cockpit page: artwork, live screens fitted into the painted bezels (`layout.ts`), Miku hologram, chat, console | moving screens, new cockpit art |
+| `src/station/RoomPage.tsx` | One full page per station room (Power Core, Life Support, Navigation, Capsule Port); no AI there | room layout and look |
+| `src/station/StationMap.tsx` | Clickable station map + Christmas ornaments (used on the cockpit monitor and room pages) | changing the map |
+| `src/nav.ts`, `src/sound.ts` | `goTo(view)`: moves ELF-1 between rooms behind a door transition with a synthesized door sound | transitions, sounds |
+| `src/rooms.ts` | Room views (labels, icons, which tasks they show) | adding a room |
 
-## Çalıştırma
+A first-person or 3D front end only needs the store: `useMission.getState().travel('power')`, `.run('spark', 'power_fix')`, and `state.location` / `checkLaunch(state)` to read status.
+
+## Running
 
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # birim ve render testleri
+npm test         # engine, planner, NOVA and render tests
 npm run build
 ```
 
-### NOVA serbest sohbet (opsiyonel, ücretsiz)
+### NOVA free chat (optional, free)
 
 ```bash
 cp .env.example .env.local
-# .env.local içine GROQ_API_KEY=... yazın (https://console.groq.com/keys)
+# put GROQ_API_KEY=... in .env.local (https://console.groq.com/keys)
 ```
 
-Deploy ederken aynı değişkeni Vercel → Settings → Environment Variables altına ekleyin. API anahtarı yalnız sunucu tarafında kalır, tarayıcıya gönderilmez. Herhangi bir OpenAI-uyumlu endpoint kullanılabilir; Gemini için `.env.example` dosyasına bakın.
+Add the same variable under Vercel → Settings → Environment Variables when deploying. The key stays server-side and never reaches the browser. Any OpenAI-compatible endpoint works; see `.env.example` for Gemini. Without a key NOVA answers from its rule engine.
 
-## Teknoloji
+## Tech
 
 React 19 · Vite · TypeScript · Zustand · Tailwind CSS · Framer Motion · Vitest · Vercel Functions
-
-Veri seti: `src/space_station.json` (jam tarafından sağlanan kurgusal Aurora-26 verisi).

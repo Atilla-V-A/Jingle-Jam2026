@@ -78,8 +78,11 @@ export interface EventLog {
 export interface RepairAction {
   id: string
   name: string
+  /** Room ELF-1 must be in to run this task. */
+  room_id: string
   module_id: string
-  required_skill: Skill
+  /** null = run by NOVA itself, no bot needed. */
+  required_skill: Skill | null
   duration_min: number
   energy_cost: number
   battery_cost: number
@@ -88,6 +91,14 @@ export interface RepairAction {
   module_updates: Record<string, ModuleStatus>
   exclusive_with?: string[]
   required_nominal_modules?: string[]
+  /** Not needed for departure; the planner ignores it. */
+  optional?: boolean
+}
+
+export interface StationMap {
+  start_room: string
+  rooms: { id: string; name: string }[]
+  corridors: { a: string; b: string; minutes: number }[]
 }
 
 export interface StationData {
@@ -105,7 +116,10 @@ export interface StationData {
     required_module_ids: string[]
     required_completed_action_ids: string[]
     crew_status: string
+    /** Room ELF-1 must be in to authorize separation. */
+    launch_room: string
   }
+  station_map: StationMap
   nova_messages: { id: string; message: string }[]
   simulation_rules: Record<string, string | boolean>
   initial_state: { completed_action_ids: string[]; crew_status: string }
@@ -114,6 +128,8 @@ export interface StationData {
 /** Working copy of the dataset plus run-time fields. The original data is never mutated. */
 export interface SimState extends StationData {
   completed_action_ids: string[]
+  /** Room ELF-1 (and the three bots riding on it) is in. */
+  location: string
   arrival_time?: string
 }
 
@@ -141,7 +157,12 @@ export interface LaunchItem {
   detail: string
 }
 
-export interface PlanStep {
-  botId: string
-  actionId: string
+export type PlanStep = { botId: string; actionId: string } | { travelTo: string }
+
+export interface TravelDelta {
+  from: string
+  to: string
+  path: string[]
+  minutes: number
+  oxygen: number
 }

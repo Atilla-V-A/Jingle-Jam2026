@@ -1,9 +1,9 @@
 {
   "meta": {
     "dataset": "Jingle Web Jam - Aurora-26",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "as_of": "2026-12-24T22:00:00Z",
-    "locale": "tr-TR",
+    "locale": "en-US",
     "fictional": true
   },
   "mission": {
@@ -24,69 +24,69 @@
       "name": "Deniz Ayaz",
       "role": "Commander",
       "status": "safe",
-      "family_message": "Bu Noel birlikte olacağız."
+      "family_message": "We'll be together this Christmas."
     },
     {
       "id": "crew_02",
       "name": "Ece Yıldız",
       "role": "Systems Engineer",
       "status": "safe",
-      "family_message": "Ağacın ışıklarını benim için açık bırakın."
+      "family_message": "Leave the tree lights on for me."
     },
     {
       "id": "crew_03",
       "name": "Mert Kaya",
       "role": "Flight Engineer",
       "status": "safe",
-      "family_message": "Sıcak çikolatayı özledim."
+      "family_message": "I miss hot chocolate."
     },
     {
       "id": "crew_04",
       "name": "Selin Aras",
       "role": "Research Specialist",
       "status": "safe",
-      "family_message": "Eve döndüğümde anlatacak çok şeyim var."
+      "family_message": "I have so many stories to tell when I'm home."
     }
   ],
   "resources": {
-    "energy_units": 220,
-    "oxygen_units": 460,
+    "energy_units": 160,
+    "oxygen_units": 500,
     "oxygen_rate_faulted_per_min": 2,
-    "oxygen_rate_restored_per_min": 1,
+    "oxygen_rate_restored_per_min": 0.5,
     "minimum_energy_at_departure": 30,
     "minimum_oxygen_at_departure": 60
   },
   "inventory": [
     {
       "id": "part_fuse",
-      "name": "Güç sigortası",
+      "name": "Power fuse",
       "quantity": 1
     },
     {
       "id": "part_filter",
-      "name": "CO₂ filtresi",
-      "quantity": 1
-    },
-    {
-      "id": "part_seal",
-      "name": "Valf contası",
+      "name": "CO₂ filter",
       "quantity": 1
     },
     {
       "id": "part_board",
-      "name": "Kontrol kartı",
+      "name": "Control board",
+      "quantity": 1
+    },
+    {
+      "id": "part_seal",
+      "name": "Clamp seal",
       "quantity": 1
     },
     {
       "id": "part_cable",
-      "name": "Veri kablosu",
+      "name": "Data cable",
       "quantity": 1
     }
   ],
   "modules": [
     {
       "id": "power",
-      "name": "Güç dağıtımı",
+      "name": "Power distribution",
       "status": "critical",
       "health_percent": 32,
       "metric": "bus_voltage",
@@ -96,7 +96,7 @@
     },
     {
       "id": "life",
-      "name": "Yaşam destek",
+      "name": "Life support",
       "status": "critical",
       "health_percent": 38,
       "metric": "co2_index",
@@ -106,7 +106,7 @@
     },
     {
       "id": "attitude",
-      "name": "Yönelim ve itki kontrolü",
+      "name": "Attitude control",
       "status": "critical",
       "health_percent": 25,
       "metric": "alignment_error",
@@ -116,7 +116,7 @@
     },
     {
       "id": "dock",
-      "name": "Kapsül ayrılış kilidi",
+      "name": "Capsule release clamp",
       "status": "blocked",
       "health_percent": 50,
       "metric": "release_ready",
@@ -126,7 +126,7 @@
     },
     {
       "id": "comms",
-      "name": "İletişim",
+      "name": "Communications",
       "status": "degraded",
       "health_percent": 65,
       "metric": "signal_quality",
@@ -136,7 +136,7 @@
     },
     {
       "id": "hab",
-      "name": "Yaşam alanı",
+      "name": "Cockpit",
       "status": "nominal",
       "health_percent": 95,
       "metric": "temperature",
@@ -471,60 +471,77 @@
       "timestamp": "2026-12-24T21:40:00Z",
       "module_id": "power",
       "severity": "critical",
-      "message": "Güç hattı voltajı düşüyor; sigorta bölmesi taranmalı."
+      "message": "Bus voltage dropping; fuse bays need a scan."
     },
     {
       "id": "log_02",
       "timestamp": "2026-12-24T21:43:00Z",
       "module_id": "life",
       "severity": "warning",
-      "message": "CO₂ göstergesi yükseliyor; filtre verimi düştü."
+      "message": "CO₂ index rising; filter efficiency down."
     },
     {
       "id": "log_03",
       "timestamp": "2026-12-24T21:46:00Z",
       "module_id": "attitude",
       "severity": "critical",
-      "message": "Yönelim kontrol kartı yanıt vermiyor."
+      "message": "Attitude control board not responding."
     },
     {
       "id": "log_04",
       "timestamp": "2026-12-24T21:49:00Z",
       "module_id": "dock",
       "severity": "warning",
-      "message": "Ayrılış izni yönelim doğrulamasını bekliyor."
+      "message": "Capsule release waiting for attitude verification."
     },
     {
       "id": "log_05",
       "timestamp": "2026-12-24T21:52:00Z",
       "module_id": "comms",
       "severity": "warning",
-      "message": "Paket kaybı artıyor; yerel kontrol aktif."
+      "message": "Packet loss rising; local control active."
     },
     {
       "id": "log_06",
       "timestamp": "2026-12-24T21:55:00Z",
       "module_id": "hab",
       "severity": "info",
-      "message": "Mürettebat güvenli bölgede."
+      "message": "Crew in the safe zone, suited up next to the capsule."
     }
   ],
   "repair_actions": [
     {
-      "id": "scan",
-      "name": "Güç hattını tara",
-      "module_id": "power",
-      "required_skill": "diagnostic",
+      "id": "diagnose",
+      "name": "Diagnose alarms with Miku",
+      "room_id": "hab",
+      "module_id": "hab",
+      "required_skill": null,
       "duration_min": 15,
-      "energy_cost": 8,
-      "battery_cost": 8,
+      "energy_cost": 0,
+      "battery_cost": 0,
       "parts_required": {},
       "depends_on": [],
       "module_updates": {}
     },
     {
+      "id": "scan",
+      "name": "Scan the fuse bays",
+      "room_id": "power",
+      "module_id": "power",
+      "required_skill": "diagnostic",
+      "duration_min": 25,
+      "energy_cost": 5,
+      "battery_cost": 10,
+      "parts_required": {},
+      "depends_on": [
+        "diagnose"
+      ],
+      "module_updates": {}
+    },
+    {
       "id": "power_fix",
-      "name": "Sigortayı değiştir",
+      "name": "Fix the power bus",
+      "room_id": "power",
       "module_id": "power",
       "required_skill": "electrical",
       "duration_min": 35,
@@ -542,12 +559,13 @@
     },
     {
       "id": "life_fast",
-      "name": "Filtreyi değiştir",
+      "name": "Replace CO₂ filter (fast)",
+      "room_id": "life",
       "module_id": "life",
       "required_skill": "mechanical",
       "duration_min": 30,
-      "energy_cost": 35,
-      "battery_cost": 18,
+      "energy_cost": 30,
+      "battery_cost": 20,
       "parts_required": {
         "part_filter": 1
       },
@@ -563,11 +581,12 @@
     },
     {
       "id": "life_eco",
-      "name": "Filtreyi değiştir ve düşük güçte test et",
+      "name": "Replace CO₂ filter (eco, low power)",
+      "room_id": "life",
       "module_id": "life",
       "required_skill": "mechanical",
       "duration_min": 55,
-      "energy_cost": 18,
+      "energy_cost": 15,
       "battery_cost": 25,
       "parts_required": {
         "part_filter": 1
@@ -584,11 +603,12 @@
     },
     {
       "id": "attitude_fix",
-      "name": "Kontrol kartını değiştir",
+      "name": "Replace the control board",
+      "room_id": "attitude",
       "module_id": "attitude",
       "required_skill": "electrical",
-      "duration_min": 45,
-      "energy_cost": 40,
+      "duration_min": 50,
+      "energy_cost": 35,
       "battery_cost": 25,
       "parts_required": {
         "part_board": 1
@@ -600,11 +620,12 @@
     },
     {
       "id": "calibrate",
-      "name": "Yönelimi kalibre et",
+      "name": "Calibrate the gyroscope",
+      "room_id": "attitude",
       "module_id": "attitude",
       "required_skill": "calibration",
       "duration_min": 25,
-      "energy_cost": 18,
+      "energy_cost": 10,
       "battery_cost": 15,
       "parts_required": {},
       "depends_on": [
@@ -616,11 +637,12 @@
     },
     {
       "id": "dock_fix",
-      "name": "Ayrılış kilidini açılmaya hazırla",
+      "name": "Fix the release clamp",
+      "room_id": "dock",
       "module_id": "dock",
       "required_skill": "mechanical",
       "duration_min": 25,
-      "energy_cost": 16,
+      "energy_cost": 10,
       "battery_cost": 15,
       "parts_required": {
         "part_seal": 1
@@ -630,33 +652,19 @@
       ],
       "module_updates": {
         "dock": "nominal"
-      }
-    },
-    {
-      "id": "comms_fix",
-      "name": "İletişim kablosunu değiştir",
-      "module_id": "comms",
-      "required_skill": "electrical",
-      "duration_min": 20,
-      "energy_cost": 12,
-      "battery_cost": 10,
-      "parts_required": {
-        "part_cable": 1
       },
-      "depends_on": [
-        "power_fix"
-      ],
-      "module_updates": {
-        "comms": "nominal"
-      }
+      "required_nominal_modules": [
+        "attitude"
+      ]
     },
     {
       "id": "verify",
-      "name": "Dönüş kontrol listesini doğrula",
+      "name": "Final capsule check",
+      "room_id": "dock",
       "module_id": "dock",
       "required_skill": "diagnostic",
-      "duration_min": 15,
-      "energy_cost": 8,
+      "duration_min": 25,
+      "energy_cost": 5,
       "battery_cost": 10,
       "parts_required": {},
       "depends_on": [
@@ -669,6 +677,26 @@
         "attitude",
         "dock"
       ]
+    },
+    {
+      "id": "comms_fix",
+      "name": "Restore comms & send family messages",
+      "room_id": "hab",
+      "module_id": "comms",
+      "required_skill": "electrical",
+      "duration_min": 20,
+      "energy_cost": 10,
+      "battery_cost": 10,
+      "parts_required": {
+        "part_cable": 1
+      },
+      "depends_on": [
+        "power_fix"
+      ],
+      "module_updates": {
+        "comms": "nominal"
+      },
+      "optional": true
     }
   ],
   "launch_requirements": {
@@ -681,20 +709,21 @@
     "required_completed_action_ids": [
       "verify"
     ],
-    "crew_status": "safe"
+    "crew_status": "safe",
+    "launch_room": "hab"
   },
   "nova_messages": [
     {
       "id": "nova_01",
-      "message": "Güç hattındaki anormallik diğer modülleri etkiliyor. Önce kayıtları karşılaştırın."
+      "message": "Several alarms at once. Before sending the bots anywhere, let's work out which fault is the root cause."
     },
     {
       "id": "nova_02",
-      "message": "Yaşam destek onarımından önce oksijen tüketimi daha yüksek. Süre ve enerji arasında seçim yapmanız gerekebilir."
+      "message": "Until life support is fixed we lose 2 O₂ per minute. Fast filter saves time and oxygen; eco filter saves energy."
     },
     {
       "id": "nova_03",
-      "message": "İletişim onarımı faydalı ancak kapsül ayrılışı için zorunlu değil."
+      "message": "Comms isn't needed to separate, but the families could watch the trip home live."
     }
   ],
   "simulation_rules": {
@@ -704,10 +733,58 @@
     "recharge_allowed": false,
     "oxygen_rate_switch": "after_life_restored",
     "time_unit": "minute",
+    "travel": "corridor minutes, O₂ drains while moving",
     "resource_units": "fictional abstract units"
   },
   "initial_state": {
     "completed_action_ids": [],
     "crew_status": "safe"
+  },
+  "station_map": {
+    "start_room": "hab",
+    "rooms": [
+      {
+        "id": "hab",
+        "name": "Cockpit"
+      },
+      {
+        "id": "power",
+        "name": "Power Core"
+      },
+      {
+        "id": "life",
+        "name": "Life Support"
+      },
+      {
+        "id": "attitude",
+        "name": "Navigation"
+      },
+      {
+        "id": "dock",
+        "name": "Capsule Port"
+      }
+    ],
+    "corridors": [
+      {
+        "a": "hab",
+        "b": "power",
+        "minutes": 10
+      },
+      {
+        "a": "power",
+        "b": "life",
+        "minutes": 10
+      },
+      {
+        "a": "power",
+        "b": "attitude",
+        "minutes": 10
+      },
+      {
+        "a": "attitude",
+        "b": "dock",
+        "minutes": 10
+      }
+    ]
   }
 }

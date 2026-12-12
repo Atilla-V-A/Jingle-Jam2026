@@ -1,61 +1,72 @@
 import { describe, expect, it } from 'vitest'
-import { createInitialState, previewPlan } from '../sim/engine'
-import { compareLife, introText, recommend, remainingPlan, warnings } from './advisor'
+import { applyTravel, createInitialState, previewPlan } from '../sim/engine'
+import { afterTravelText, bestPlan, compareLife, introText, recommend, warnings } from './advisor'
 import { ruleReply } from './chat'
 
 describe('NOVA advisor', () => {
-  it('first recommendation is SCOUT scan', () => {
-    const r = recommend(createInitialState())!
-    expect(r).toMatchObject({ actionId: 'scan', botId: 'scout', moduleId: 'power' })
+  it('first recommendation is NOVA diagnosing in the cockpit', () => {
+    expect(recommend(createInitialState())).toMatchObject({ kind: 'task', actionId: 'diagnose', botId: 'nova', roomId: 'hab' })
   })
 
-  it('follows the recommended chain to a launchable state', () => {
+  it('after diagnosis it says to go to the Power Core', () => {
+    const s = previewPlan(createInitialState(), [{ botId: 'nova', actionId: 'diagnose' }]).final
+    expect(recommend(s)).toMatchObject({ kind: 'travel', to: 'power' })
+  })
+
+  it('following the recommendations gets the crew home', () => {
     let s = createInitialState()
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 20; i++) {
       const r = recommend(s)
       if (!r) break
-      s = previewPlan(s, [{ botId: r.botId, actionId: r.actionId }]).final
+      s = previewPlan(s, [r.kind === 'travel' ? { travelTo: r.to } : { botId: r.botId, actionId: r.actionId }]).final
     }
-    expect(s.completed_action_ids).toEqual(['scan', 'power_fix', 'life_fast', 'attitude_fix', 'calibrate', 'dock_fix', 'verify'])
-  })
-
-  it('remaining plan bots match skills', () => {
-    expect(remainingPlan(createInitialState()).map((p) => p.botId)).toEqual(['scout', 'spark', 'patch', 'spark', 'scout', 'patch', 'scout'])
+    expect(s.location).toBe('hab')
+    expect(s.mission.elapsed_min).toBe(310)
+    expect(bestPlan(s).launchReady).toBe(true)
   })
 
   it('compareLife gives fast/eco numbers', () => {
     const c = compareLife(createInitialState())!
-    expect([c.fast.minutes, c.fast.energy, c.fast.oxygen]).toEqual([190, 70, 190])
-    expect([c.eco.minutes, c.eco.energy, c.eco.oxygen]).toEqual([215, 87, 140])
+    expect([c.fast.minutes, c.fast.energy, c.fast.oxygen]).toEqual([310, 40, 157.5])
+    expect([c.eco.minutes, c.eco.energy, c.eco.oxygen]).toEqual([335, 55, 107.5])
   })
 
-  it('no warnings at start; warns when plan becomes impossible', () => {
+  it('calls out a wasted trip', () => {
+    const s = createInitialState()
+    const t = applyTravel(s, 'life')
+    const txt = afterTravelText(s, t.state, t.delta)
+    expect(txt).toMatch(/Nothing to do here yet/)
+    expect(txt).toMatch(/That detour cost 40 min/)
+  })
+
+  it('no warnings at start; warns when the run is lost', () => {
     const s = createInitialState()
     expect(warnings(s)).toEqual([])
-    s.inventory.find((p) => p.id === 'part_board')!.quantity = 0
-    expect(warnings(s)[0]).toMatch(/hiçbir zorunlu plan/)
+    const broken = structuredClone(s) // states are immutable in the app; the planner caches per state object
+    broken.inventory.find((p) => p.id === 'part_board')!.quantity = 0
+    expect(warnings(broken)[0]).toMatch(/No route gets the crew home/)
   })
 
   it('intro mentions nova_01', () => {
-    expect(introText(createInitialState())).toMatch(/Güç hattındaki anormallik/)
+    expect(introText(createInitialState())).toMatch(/root cause/)
   })
 })
 
 describe('chat intents', () => {
   const s = createInitialState()
   it.each([
-    ['Durum raporu', undefined],
-    ['Sıradaki görev?', 'power'],
-    ['Fast mı Eco mu?', 'life'],
-    ['İletişim gerekli mi?', 'comms'],
-    ['Fırlatmaya hazır mıyız?', 'launch'],
+    ['Status report', undefined],
+    ['What next?', 'launch'],
+    ['Fast or eco?', 'life'],
+    ['Is comms needed?', 'launch'],
+    ['Ready to separate?', 'launch'],
   ])('%s', (q, room) => {
     const r = ruleReply(s, q)
     expect(r).not.toBeNull()
     expect(r!.gotoRoom).toBe(room)
   })
 
-  it('unknown question falls through to LLM', () => {
-    expect(ruleReply(s, 'Astronotlara bir şiir yazar mısın?')).toBeNull()
+  it('unknown question falls through to the LLM', () => {
+    expect(ruleReply(s, 'Write the astronauts a poem?')).toBeNull()
   })
 })

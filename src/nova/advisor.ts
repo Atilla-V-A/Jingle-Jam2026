@@ -1,231 +1,202 @@
-import {
-  checkLaunch,
-  getAction,
-  getBot,
-  getModule,
-  minutesLeft,
-  oxygenRate,
-  previewPlan,
-  validateAction,
-  type PlanResult,
-} from '../sim/engine'
-import type { ActionDelta, PlanStep, SimState } from '../sim/types'
+import { checkLaunch, getAction, getBot, getModule, isDone, minutesLeft, oxygenRate, roomName, validateAction } from '../sim/engine'
+import { pickBot, planRoute, type RoutePlan } from '../sim/planner'
+import type { ActionDelta, SimState, TravelDelta } from '../sim/types'
 
-/** Canonical order of the mandatory chain. Life support goes first after power: it halves O₂ use. */
-const CHAIN = ['scan', 'power_fix', 'LIFE', 'attitude_fix', 'calibrate', 'dock_fix', 'verify'] as const
-export type LifeVariant = 'life_fast' | 'life_eco'
+/**
+ * NOVA's rule-based brain. Every number comes from the route planner, so NOVA never guesses.
+ * All player-facing wording lives here: edit freely.
+ */
 
-const lifeDone = (s: SimState) =>
-  s.completed_action_ids.includes('life_fast') || s.completed_action_ids.includes('life_eco')
+export { pickBot }
 
-/** First bot that has the skill and enough battery; falls back to any bot with the skill. */
-export function pickBot(s: SimState, actionId: string): string | undefined {
-  const a = getAction(s, actionId)
-  if (!a) return undefined
-  const withSkill = s.bots.filter((b) => b.skills.includes(a.required_skill))
-  return (withSkill.find((b) => b.battery_units >= a.battery_cost) ?? withSkill[0])?.id
-}
-
-/** Remaining mandatory steps from the current state, in recommended order. */
-export function remainingPlan(s: SimState, life: LifeVariant = 'life_fast', withComms = false): PlanStep[] {
-  const ids: string[] = []
-  for (const c of CHAIN) {
-    if (c === 'LIFE') {
-      if (!lifeDone(s)) ids.push(life)
-      if (withComms && !s.completed_action_ids.includes('comms_fix')) ids.push('comms_fix')
-      continue
-    }
-    if (!s.completed_action_ids.includes(c)) ids.push(c)
-  }
-  return ids.map((actionId) => ({ actionId, botId: pickBot(s, actionId) ?? '' }))
-}
+const lifeDone = (s: SimState) => isDone(s, 'life_fast') || isDone(s, 'life_eco')
 
 export interface Projection {
   label: string
-  result: PlanResult
+  plan: RoutePlan
   minutes: number
   energy: number
   oxygen: number
   launchReady: boolean
 }
 
-function project(s: SimState, label: string, plan: PlanStep[]): Projection {
-  const result = previewPlan(s, plan)
+function project(label: string, plan: RoutePlan): Projection {
   return {
     label,
-    result,
-    minutes: result.final.mission.elapsed_min,
-    energy: result.final.resources.energy_units,
-    oxygen: result.final.resources.oxygen_units,
-    launchReady: result.failedAt === null && checkLaunch(result.final).ready,
+    plan,
+    minutes: plan.departAt,
+    energy: plan.final.resources.energy_units,
+    oxygen: plan.final.resources.oxygen_units,
+    launchReady: plan.ready,
   }
+}
+
+/** Best overall plan from here (planner picks fast or eco, whichever works and departs earlier). */
+export function bestPlan(s: SimState): Projection {
+  return project('Best route', planRoute(s, { life: 'any' }))
 }
 
 export function compareLife(s: SimState): { fast: Projection; eco: Projection } | null {
   if (lifeDone(s)) return null
   return {
-    fast: project(s, 'Hızlı filtre (life_fast)', remainingPlan(s, 'life_fast')),
-    eco: project(s, 'Düşük güç testi (life_eco)', remainingPlan(s, 'life_eco')),
+    fast: project('Fast filter', planRoute(s, { life: 'life_fast' })),
+    eco: project('Eco filter', planRoute(s, { life: 'life_eco' })),
   }
 }
 
-export interface Recommendation {
-  actionId: string
-  botId: string
-  moduleId: string
-  why: string
-}
-
-const TREND: Record<string, string> = {
-  power: 'Bus voltajı 21:35\'ten beri 28 V → 19 V düştü (log_01: "sigorta bölmesi taranmalı").',
-  life: 'CO₂ endeksi 3 → 8 yükseldi (log_02). Arıza sürdükçe oksijen 2 birim/dk gidiyor; onarınca 1 birim/dk.',
-  attitude: 'Hizalama hatası 1° → 12° (log_03: "kontrol kartı yanıt vermiyor").',
-  dock: 'Ayrılış kilidi 21:50\'den beri kapalı (log_04: "yönelim doğrulamasını bekliyor").',
-  comms: 'Sinyal kalitesi %85 → %45 (log_05). Ayrılış için zorunlu değil.',
-}
+export type Recommendation = { kind: 'travel'; to: string; why: string } | { kind: 'task'; actionId: string; botId: string; roomId: string; why: string }
 
 const WHY: Record<string, string> = {
-  scan: 'Güç arızası her şeyin kökü; önce SCOUT ile hattı taramalıyız. Tarama olmadan sigorta değiştirilemez.',
-  power_fix: 'Tarama sigortayı gösterdi. Yaşam destek, yönelim ve iletişim onarımları güce bağlı.',
-  life_fast: 'Güç geldi. Yaşam desteği şimdi onarırsak sonraki tüm görevlerde oksijen yarı hızda harcanır.',
-  life_eco: 'Güç geldi. Yaşam desteği şimdi onarırsak sonraki tüm görevlerde oksijen yarı hızda harcanır.',
-  attitude_fix: 'Kapsülün güvenli ayrılışı için yönelim kontrol kartı değişmeli.',
-  calibrate: 'Yeni kart takıldı; SCOUT ile hizalamayı 12°\'den 1°\'ye çekmeliyiz.',
-  dock_fix: 'Yönelim doğrulandı; şimdi ayrılış kilidi açılmaya hazırlanabilir.',
-  verify: 'Tüm kritik modüller nominal. Son adım: dönüş kontrol listesini doğrula.',
-  comms_fix: 'Zorunlu değil; ama aileler kapsülü canlı izleyebilir. Kaynak payın varsa yapılabilir.',
+  diagnose: "Several alarms at once. Let's find the root cause before sending anyone anywhere.",
+  scan: 'Power is the root cause: everything else needs it. SCOUT has to find the burnt fuse bay first.',
+  power_fix: 'The scan found the bay. Swap the fuse and reconnect the bus: life support and navigation both need power.',
+  life_fast: 'Power is back. Fix life support now: every minute it stays broken costs 2 O₂ instead of 0.5.',
+  life_eco: 'Power is back. Fix life support now: every minute it stays broken costs 2 O₂ instead of 0.5.',
+  attitude_fix: "The capsule can't separate safely while the attitude control board is dead.",
+  calibrate: 'New board is in; the gyroscope still reads 12° off. SCOUT has to zero it.',
+  dock_fix: 'Attitude is verified, so the release clamp can be fixed now.',
+  verify: 'All four systems are fixed. Run the final capsule check.',
+  comms_fix: 'Optional: families can watch the trip home live. Costs time and energy.',
 }
 
-export function recommend(s: SimState, life: LifeVariant = 'life_fast'): Recommendation | null {
+export function recommend(s: SimState): Recommendation | null {
   if (s.mission.departed) return null
-  const next = remainingPlan(s, life)[0]
+  const next = bestPlan(s).plan.steps[0]
   if (!next) return null
-  const a = getAction(s, next.actionId)!
-  return {
-    actionId: a.id,
-    botId: next.botId,
-    moduleId: a.module_id,
-    why: `${WHY[a.id] ?? ''} ${TREND[a.module_id] ?? ''}`.trim(),
+  if ('travelTo' in next) {
+    const after = bestPlan(s).plan.steps[1]
+    const reason =
+      after && !('travelTo' in after)
+        ? `Next job is "${getAction(s, after.actionId)!.name}" in ${roomName(s, next.travelTo)}.`
+        : checkLaunch({ ...s, location: next.travelTo }).ready
+          ? 'Everything is fixed. Separation is authorized from the cockpit.'
+          : ''
+    return { kind: 'travel', to: next.travelTo, why: reason }
   }
+  const a = getAction(s, next.actionId)!
+  return { kind: 'task', actionId: a.id, botId: next.botId, roomId: a.room_id, why: WHY[a.id] ?? '' }
+}
+
+/** Room the next recommended step happens in (for "go to room" buttons). */
+export function recommendedRoom(s: SimState): string | undefined {
+  const r = recommend(s)
+  return r ? (r.kind === 'travel' ? r.to : r.roomId) : undefined
 }
 
 /** Soft warnings. NOVA warns; the human decides. */
 export function warnings(s: SimState): string[] {
   if (s.mission.departed) return []
   const out: string[] = []
-  const fast = project(s, 'fast', remainingPlan(s, 'life_fast'))
-  const eco = project(s, 'eco', remainingPlan(s, 'life_eco'))
-  const best = [fast, eco].filter((p) => p.launchReady)
-
-  if (best.length === 0) {
-    const failed = fast.result.steps.find((x) => !x.ok)
-    out.push(
-      `⚠ Mevcut durumdan hiçbir zorunlu plan ayrılışa ulaşmıyor.${failed ? ` Engel: ${failed.reasons[0]}` : ''} Reset veya Geri Al düşünün.`,
-    )
-  } else {
-    const o2 = Math.max(...best.map((p) => p.oxygen))
-    if (o2 < 100) out.push(`⚠ Oksijen payı dar: en iyi planda ayrılışta ${o2} birim kalacak (asgari 60).`)
-    const en = Math.max(...best.map((p) => p.energy))
-    if (en < 45) out.push(`⚠ Enerji payı dar: en iyi planda ayrılışta ${en} birim kalacak (asgari 30).`)
+  const best = bestPlan(s)
+  if (!best.launchReady) {
+    out.push('⛔ No route gets the crew home from here: time, energy or oxygen runs out. Undo or reset.')
+    return out
   }
-  if (
-    s.completed_action_ids.includes('power_fix') &&
-    !lifeDone(s) &&
-    s.completed_action_ids.some((id) => ['attitude_fix', 'comms_fix'].includes(id))
-  ) {
-    out.push('⚠ Yaşam desteği hâlâ arızalı; her dakika 2 birim oksijen gidiyor. Önce onu onarmak O₂ kazandırır.')
-  }
+  const spare = s.mission.departure_deadline_min - best.minutes
+  if (spare < 20) out.push(`⚠ Tight on time: even the best route leaves only ${spare} spare minutes.`)
+  if (best.oxygen < 90) out.push(`⚠ Tight on oxygen: ${best.oxygen} left at departure on the best route (minimum 60).`)
+  if (best.energy < 40) out.push(`⚠ Tight on energy: ${best.energy} left at departure on the best route (minimum 30).`)
+  if (isDone(s, 'power_fix') && !lifeDone(s) && (isDone(s, 'attitude_fix') || isDone(s, 'comms_fix')))
+    out.push('⚠ Life support is still broken and burning 2 O₂ per minute. Fixing it first would save oxygen.')
   return out
 }
 
 const fmtPlan = (p: Projection) =>
-  `${p.label}: ayrılış ${p.minutes}. dk, kalan enerji ${p.energy}, O₂ ${p.oxygen}${p.launchReady ? '' : ' — ❌ ayrılış koşulu sağlanmıyor'}`
+  `${p.label}: depart at minute ${p.minutes}, ${p.energy} energy, ${p.oxygen} O₂ left${p.launchReady ? '' : " — ❌ crew doesn't make it"}`
 
 export function compareText(s: SimState): string {
   const c = compareLife(s)
-  if (!c) {
-    const used = s.completed_action_ids.includes('life_fast') ? 'hızlı' : 'düşük güç'
-    return `Yaşam destek zaten ${used} yöntemle onarıldı. Alternatif artık uygulanamaz.`
-  }
-  const diffMin = c.eco.minutes - c.fast.minutes
-  const diffO2 = c.fast.oxygen - c.eco.oxygen
-  const diffE = c.eco.energy - c.fast.energy
+  if (!c) return `Life support is already fixed (${isDone(s, 'life_fast') ? 'fast' : 'eco'} filter). The other option is gone.`
   return [
     s.nova_messages.find((m) => m.id === 'nova_02')?.message ?? '',
     '',
     `• ${fmtPlan(c.fast)}`,
     `• ${fmtPlan(c.eco)}`,
     '',
-    `Hızlı yöntem ${diffMin} dk ve ${diffO2} O₂ kazandırır; düşük güç yöntemi ${diffE} enerji saklar. PATCH için düşük güç ${25 - 18} birim daha fazla batarya harcar.`,
-    'Seçim sizin.',
+    `Fast saves ${c.eco.minutes - c.fast.minutes} min and ${Math.round(c.fast.oxygen - c.eco.oxygen)} O₂; eco saves ${c.eco.energy - c.fast.energy} energy. Your call.`,
   ].join('\n')
 }
 
 export function statusText(s: SimState): string {
   const r = s.resources
-  const crit = s.modules.filter((m) => m.status !== 'nominal')
+  const broken = s.modules.filter((m) => m.status !== 'nominal')
+  const best = bestPlan(s)
   const lines = [
-    `Simülasyon ${s.mission.elapsed_min}. dakika · son ayrılışa ${minutesLeft(s)} dk.`,
-    `Enerji ${r.energy_units} · O₂ ${r.oxygen_units} (şu an ${oxygenRate(s)}/dk).`,
-    `Robotlar: ${s.bots.map((b) => `${b.name} ${b.battery_units}`).join(', ')}.`,
-    crit.length
-      ? `Sorunlu modüller: ${crit.map((m) => `${m.name} (${m.status}, %${m.health_percent})`).join(', ')}.`
-      : 'Tüm modüller nominal.',
+    `Minute ${s.mission.elapsed_min} · ${minutesLeft(s)} min to the departure deadline · ELF-1 is in ${roomName(s, s.location)}.`,
+    `Energy ${r.energy_units} · O₂ ${r.oxygen_units} (burning ${oxygenRate(s)}/min).`,
+    `Bots: ${s.bots.map((b) => `${b.name} ${b.battery_units}`).join(', ')}.`,
+    broken.length ? `Still broken: ${broken.map((m) => m.name).join(', ')}.` : 'All systems fixed.',
+    best.launchReady
+      ? `Best route departs at minute ${best.minutes}: ${s.mission.departure_deadline_min - best.minutes} min to spare.`
+      : '⛔ No route gets the crew home from here.',
   ]
-  const launch = checkLaunch(s)
-  lines.push(
-    launch.ready
-      ? '✅ Ayrılış koşulları sağlandı. Fırlatma ekranına geçebilirsiniz.'
-      : `Ayrılış için eksik: ${launch.items.filter((i) => !i.ok).map((i) => i.label).join('; ')}.`,
-  )
   return lines.join('\n')
 }
 
 export function recommendText(s: SimState): string {
   const rec = recommend(s)
-  if (!rec) {
-    return checkLaunch(s).ready
-      ? 'Zorunlu görevler bitti. Fırlatma ekranında ayrılışı onaylayın. İletişim onarımı isteğe bağlı.'
-      : 'Görev tamamlandı.'
+  if (!rec) return checkLaunch(s).ready ? "Everything is ready. I'm waiting for your go on the cockpit console to separate." : 'We did it. Mission complete!'
+  if (rec.kind === 'travel') {
+    const route = bestPlan(s).plan.steps[0]
+    return `I'd head to ${roomName(s, (route as { travelTo: string }).travelTo)} next. ${rec.why}`
   }
   const a = getAction(s, rec.actionId)!
-  const bot = getBot(s, rec.botId)!
-  const m = getModule(s, rec.moduleId)!
   const v = validateAction(s, rec.botId, rec.actionId)
-  let txt = `Önerim: ${bot.name} → "${a.name}" (${m.name}).\n${rec.why}\nMaliyet: ${a.duration_min} dk · ${a.energy_cost} enerji · ${a.battery_cost} batarya.`
-  if (rec.actionId === 'life_fast') txt += '\nAlternatif: düşük güç yöntemi. "Fast mı Eco mu?" diye sorabilirsiniz.'
-  if (!v.ok) txt += `\nAncak şu an yapılamıyor: ${v.reasons.join(' ')}`
+  const lead =
+    a.required_skill === null
+      ? `I'd like to do "${a.name}" myself, in ${roomName(s, a.room_id)}.`
+      : `I suggest sending ${getBot(s, rec.botId)!.name} to "${a.name}" in ${roomName(s, a.room_id)}.`
+  let txt = `${lead}\n${rec.why}\nCost: ${a.duration_min} min · ${a.energy_cost} energy · ${a.battery_cost} battery.`
+  if (rec.actionId === 'life_fast' || rec.actionId === 'life_eco') txt += '\nThere\'s a fast and an eco option. Ask me "fast or eco?" to compare.'
+  if (!v.ok) txt += `\nNot possible yet: ${v.reasons.join(' ')}`
   return txt
 }
 
 export function commsText(s: SimState): string {
   const base = s.nova_messages.find((m) => m.id === 'nova_03')?.message ?? ''
-  if (s.completed_action_ids.includes('comms_fix')) return `${base} İletişim zaten onarıldı.`
-  const life = s.completed_action_ids.includes('life_eco') ? 'life_eco' : 'life_fast'
-  const without = project(s, 'İletişimsiz', remainingPlan(s, life, false))
-  const withC = project(s, 'İletişimli', remainingPlan(s, life, true))
-  return [base, `• ${fmtPlan(without)}`, `• ${fmtPlan(withC)}`, 'Bedeli: +20 dk, +12 enerji, SPARK\'tan 10 batarya.'].join('\n')
+  if (isDone(s, 'comms_fix')) return `${base} Comms is already restored.`
+  const without = project('Without comms', planRoute(s, { life: 'any' }))
+  const withC = project('With comms', planRoute(s, { life: 'any', include: ['comms_fix'] }))
+  return [base, `• ${fmtPlan(without)}`, `• ${fmtPlan(withC)}`].join('\n')
+}
+
+/** After a trip: was it useful? This is where illogical routing gets called out. */
+export function afterTravelText(prev: SimState, next: SimState, d: TravelDelta): string {
+  const before = bestPlan(prev)
+  const after = bestPlan(next)
+  const lines = [`ELF-1 moved ${d.path.map((r) => roomName(next, r)).join(' → ')}: ${d.minutes} min, −${d.oxygen} O₂.`]
+
+  const here = next.repair_actions.filter((a) => a.room_id === next.location && !isDone(next, a.id))
+  const checks = here.map((a) => validateAction(next, pickBot(next, a.id), a.id))
+  const launchHere = next.location === next.launch_requirements.launch_room && checkLaunch(next).ready
+  if (!launchHere && !checks.some((v) => v.ok)) lines.push(`Nothing to do here yet${checks[0] ? `: ${checks[0].reasons[0]}` : '.'}`)
+
+  if (before.launchReady && after.launchReady && after.minutes > before.minutes)
+    lines.push(
+      `⏱ That detour cost ${after.minutes - before.minutes} min against the best route. Spare time: ${next.mission.departure_deadline_min - after.minutes} min.`,
+    )
+  lines.push(...warnings(next))
+  return lines.join('\n')
 }
 
 export function afterActionText(prev: SimState, next: SimState, d: ActionDelta): string {
   const a = getAction(next, d.actionId)!
-  const bot = getBot(next, d.botId)!
+  const mine = a.required_skill === null
+  const who = mine ? 'I' : getBot(next, d.botId)!.name
   const parts = [
-    `✔ ${bot.name} "${a.name}" görevini bitirdi: ${d.minutes} dk, −${d.energy} enerji, −${d.oxygen} O₂ (${d.oxygenRate}/dk), ${bot.name} bataryası ${bot.battery_units}.`,
+    `✔ ${who} finished "${a.name}": ${d.minutes} min, −${d.energy} energy, −${d.oxygen} O₂${d.battery && !mine ? `, ${who}'s battery now ${getBot(next, d.botId)!.battery_units}` : ''}.`,
   ]
-  for (const id of d.modulesRestored) {
-    const m = getModule(next, id)!
-    parts.push(`🎄 ${m.name} artık NOMINAL (${m.metric} ${m.reading} ${m.unit}).`)
-  }
-  if (d.modulesRestored.includes('life') && oxygenRate(prev) !== oxygenRate(next))
-    parts.push(`Oksijen tüketimi ${oxygenRate(prev)}/dk → ${oxygenRate(next)}/dk.`)
+  for (const id of d.modulesRestored) parts.push(`🎄 ${getModule(next, id)!.name} is FIXED. An ornament lights up on the cockpit tree.`)
+  if (d.modulesRestored.includes('life') && oxygenRate(prev) !== oxygenRate(next)) parts.push(`Oxygen use ${oxygenRate(prev)}/min → ${oxygenRate(next)}/min.`)
+  if (d.actionId === 'diagnose')
+    parts.push(
+      "I found it: the power bus is the root cause. I can't get life support or navigation repaired until power is back. Let's head to the Power Core.",
+    )
   if (d.actionId === 'power_fix') parts.push(compareText(next))
-  else {
+  else if (d.actionId !== 'diagnose') {
     const rec = recommend(next)
-    if (rec) {
-      const na = getAction(next, rec.actionId)!
-      parts.push(`Sıradaki önerim: ${getBot(next, rec.botId)?.name} → "${na.name}".`)
-    } else if (checkLaunch(next).ready) parts.push('🚀 Tüm koşullar sağlandı. Fırlatma ekranına geçin!')
+    if (rec?.kind === 'task') parts.push(`Next: "${getAction(next, rec.actionId)!.name}" in ${roomName(next, rec.roomId)}.`)
+    else if (rec?.kind === 'travel') parts.push(`Next: head to ${roomName(next, rec.to)}. ${rec.why}`)
   }
   parts.push(...warnings(next))
   return parts.join('\n')
@@ -233,9 +204,10 @@ export function afterActionText(prev: SimState, next: SimState, d: ActionDelta):
 
 export function introText(s: SimState): string {
   return [
-    'Görev kontrol, burası Miku. 🎄 Aurora-26\'dan sesleniyorum.',
-    `${s.crew.length} astronotumuz Noel sabahı 06:00 UTC\'ye kadar evde olmalı. Dönüş 120 dk sürüyor, onarım için ${s.mission.departure_deadline_min} dakikamız var.`,
+    'Mission control, this is Miku. 🎄 Calling from Aurora-26.',
+    `Our ${s.crew.length} astronauts must be home by 06:00 UTC Christmas morning. The trip takes ${s.mission.return_duration_min} min, so we have ${s.mission.departure_deadline_min} min to repair and separate.`,
+    'You fly ELF-1, the repair drone; SPARK, PATCH and SCOUT ride with it. Every corridor costs time, and oxygen drains the whole time.',
     s.nova_messages.find((m) => m.id === 'nova_01')?.message ?? '',
-    'Ben öneririm, karar sizin. Odalara üstteki menüden geçin.',
+    'I suggest; you decide.',
   ].join('\n')
 }

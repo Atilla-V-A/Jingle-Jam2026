@@ -30,15 +30,18 @@ export const RECTS = {
   windowGlass: { x: 360, y: 140, w: 880, h: 414 },
   /** part of the centre window that is never covered by pillars or hanging lights */
   windowSafe: { x: 474, y: 206, w: 652, h: 336 },
-  /** event ticker strip along the top of the window */
-  ticker: { x: 600, y: 172, w: 400, h: 26 },
   /** ceiling panel (front) */
   ceiling: { x: 640, y: 22, w: 320, h: 82 },
+  /** ceiling chips either side of the clock: undo / reset / sound */
+  ceilLeft: { x: 478, y: 46, w: 150, h: 32 },
+  ceilRight: { x: 972, y: 46, w: 150, h: 32 },
   /** dashboard band under the window: room navbar, split around the projector beam */
   navLeft: { x: 543, y: 557, w: 172, h: 40 },
   navRight: { x: 885, y: 557, w: 172, h: 40 },
-  /** NOVA hologram standing in the projector beam */
-  holo: { x: 610, y: 240, w: 380, h: 360 }, // 1:1 with the NOVA video crop, bottom on the projector
+  /** Miku hologram standing in the projector beam */
+  holo: { x: 610, y: 240, w: 380, h: 360 }, // 1:1 with the Miku video crop, bottom on the projector
+  /** Miku's chat hologram (front layer): rises out of the projector, stays clear of the room keys */
+  chat: { x: 190, y: 92, w: 1220, h: 500 },
   /** projector pad */
   pad: { x: 715, y: 600, w: 170, h: 42 },
   /** Earth seen through the left window */

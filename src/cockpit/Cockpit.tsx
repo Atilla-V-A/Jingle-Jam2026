@@ -1,36 +1,19 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { Celebration } from '../components/Celebration'
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { LaunchView } from '../components/LaunchView'
 import { NovaAvatar, NovaChat } from '../components/NovaChat'
-import { RoomView } from '../components/RoomView'
-import { compareLife, remainingPlan } from '../nova/advisor'
+import { goTo, useNav } from '../nav'
+import { bestPlan } from '../nova/advisor'
 import { novaMood } from '../nova/mood'
 import { BOT_STYLE, ROOMS, roomById, STATUS_STYLE } from '../rooms'
-import { checkLaunch, DATA, formatUtc, getModule, minutesLeft, oxygenRate, previewPlan, simTime } from '../sim/engine'
+import { checkLaunch, DATA, formatUtc, getModule, minutesLeft, oxygenRate, shortestPath, simTime } from '../sim/engine'
+import { SoundToggle, useStageScale } from '../station/shared'
+import { StationMap } from '../station/StationMap'
 import { useMission } from '../store/useMission'
 import { RECTS, rectStyle, SCREENS, STAGE_H, STAGE_W, type Quad, type Rect } from './layout'
 import { expandQuad, quadMatrix } from './quad'
 
 /* ---------- geometry helpers ---------- */
-
-/** Scale that makes the 1600×900 stage cover the host element (measured, not window.inner*). */
-function useStageScale(host: React.RefObject<HTMLDivElement | null>) {
-  const [s, setS] = useState(1)
-  useLayoutEffect(() => {
-    const el = host.current
-    if (!el) return
-    const fit = () => {
-      const { width, height } = el.getBoundingClientRect()
-      if (width && height) setS(Math.max(width / STAGE_W, height / STAGE_H))
-    }
-    fit()
-    const ro = new ResizeObserver(fit)
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [host])
-  return s
-}
 
 function At({ r, children, className = '', style }: { r: Rect; children: ReactNode; className?: string; style?: CSSProperties }) {
   return (
@@ -40,12 +23,17 @@ function At({ r, children, className = '', style }: { r: Rect; children: ReactNo
   )
 }
 
-/** Renders a w×h box warped onto a painted screen quad (behind the artwork). */
+/** Renders a w×h box warped onto a painted screen quad (behind the artwork). Keep w:h close to the quad's own proportions. */
 function QuadScreen({ quad, w, h, children, label }: { quad: Quad; w: number; h: number; children: ReactNode; label: string }) {
   return (
     <div
       className="absolute left-0 top-0 overflow-hidden"
-      style={{ width: w, height: h, transformOrigin: '0 0', transform: quadMatrix(w, h, expandQuad(quad, 2)) }}
+      style={{
+        width: w,
+        height: h,
+        transformOrigin: '0 0',
+        transform: quadMatrix(w, h, expandQuad(quad, 2)),
+      }}
       role="group"
       aria-label={label}
     >
@@ -54,20 +42,17 @@ function QuadScreen({ quad, w, h, children, label }: { quad: Quad; w: number; h:
   )
 }
 
-/* ---------- view state ---------- */
+/* ---------- space behind the windows ---------- */
 
-/** Switching rooms always shows the room on the window (closes the chat view). */
-let closeChat: () => void = () => {}
-function useGoRoom() {
-  const room = useMission((st) => st.room)
-  const setRoom = useMission((st) => st.setRoom)
-  return (id: string) => {
-    closeChat()
-    setRoom(room === id ? 'hab' : id)
+/** Camera transform that brings a stage rect to the middle, as large as fits. */
+function cameraOn(r: { x: number; y: number; w: number; h: number }) {
+  const scale = Math.min(1480 / r.w, 800 / r.h)
+  return {
+    scale,
+    x: STAGE_W / 2 - (r.x + r.w / 2) * scale,
+    y: STAGE_H / 2 - (r.y + r.h / 2) * scale,
   }
 }
-
-/* ---------- space behind the windows ---------- */
 
 function SpaceBackdrop() {
   const departed = useMission((st) => st.state.mission.departed)
@@ -90,7 +75,13 @@ function SpaceBackdrop() {
           <span
             key={st.id}
             className="twinkle absolute rounded-full bg-white"
-            style={{ left: `${st.x}%`, top: `${st.y}%`, width: st.s, height: st.s, animationDuration: `${st.d}s` }}
+            style={{
+              left: `${st.x}%`,
+              top: `${st.y}%`,
+              width: st.s,
+              height: st.s,
+              animationDuration: `${st.d}s`,
+            }}
           />
         ))}
       </div>
@@ -110,44 +101,13 @@ function SpaceBackdrop() {
 }
 
 /* ---------- screens (rendered behind the artwork) ---------- */
+/* Each screen keeps a generous inner margin: the painted bezel overlaps the outer few pixels. */
 
-/** Left monitor: live module status, also a room switcher. */
-function ModuleScreen() {
-  const s = useMission((st) => st.state)
-  const room = useMission((st) => st.room)
-  const goRoom = useGoRoom()
-  const launch = checkLaunch(s)
+/** Left monitor: station map. Click a room to move ELF-1 there. */
+function MapScreen() {
   return (
-    <div className="grid h-full grid-cols-3 gap-2 bg-[#071426] p-3 text-[13px]">
-      {ROOMS.filter((r) => r.actions.length > 0).map((r) => {
-        const m = getModule(s, r.id)!
-        const st = STATUS_STYLE[m.status]
-        return (
-          <button
-            key={r.id}
-            onClick={() => goRoom(r.id)}
-            aria-label={`${m.name}: ${st.label}, sağlık %${m.health_percent}`}
-            className={`flex flex-col items-center justify-center rounded border font-bold leading-tight hover:brightness-125 ${st.bg} ${
-              room === r.id ? 'ring-2 ring-gold' : ''
-            } ${m.status === 'critical' ? 'animate-pulse' : ''}`}
-          >
-            <span className="text-lg">{r.icon}</span>
-            <span className={st.text}>%{m.health_percent}</span>
-          </button>
-        )
-      })}
-      <button
-        onClick={() => goRoom('launch')}
-        aria-label={`Fırlatma: ${launch.items.filter((i) => i.ok).length} / ${launch.items.length} koşul`}
-        className={`flex flex-col items-center justify-center rounded border border-gold/60 bg-gold/15 font-bold text-gold hover:brightness-125 ${
-          room === 'launch' ? 'ring-2 ring-gold' : ''
-        }`}
-      >
-        <span className="text-lg">🚀</span>
-        <span>
-          {launch.items.filter((i) => i.ok).length}/{launch.items.length}
-        </span>
-      </button>
+    <div className="h-full bg-[#071426] px-4 pb-4 pt-3">
+      <StationMap />
     </div>
   )
 }
@@ -176,49 +136,48 @@ function ResourceScreen() {
   const r = s.resources
   return (
     <div className="flex h-full flex-col justify-center gap-2.5 bg-[#06121f] px-6 text-[14px] text-frost">
-      <Bar label="⏱ Ayrılışa kalan" value={minutesLeft(s)} max={s.mission.departure_deadline_min} tone="bg-ice" hint="dk" />
-      <Bar label="⚡ Enerji" value={r.energy_units} max={DATA.resources.energy_units} min={r.minimum_energy_at_departure} tone="bg-gold" hint={`/ min ${r.minimum_energy_at_departure}`} />
-      <Bar label="🫧 Oksijen" value={r.oxygen_units} max={DATA.resources.oxygen_units} min={r.minimum_oxygen_at_departure} tone="bg-pine" hint={`· ${oxygenRate(s)}/dk`} />
+      <Bar label="⏱ To deadline" value={minutesLeft(s)} max={s.mission.departure_deadline_min} tone="bg-ice" hint="min" />
+      <Bar
+        label="⚡ Energy"
+        value={r.energy_units}
+        max={DATA.resources.energy_units}
+        min={r.minimum_energy_at_departure}
+        tone="bg-gold"
+        hint={`/ min ${r.minimum_energy_at_departure}`}
+      />
+      <Bar
+        label="🫧 Oxygen"
+        value={r.oxygen_units}
+        max={DATA.resources.oxygen_units}
+        min={r.minimum_oxygen_at_departure}
+        tone="bg-pine"
+        hint={`· ${oxygenRate(s)}/min`}
+      />
     </div>
   )
 }
 
-/** Right monitor: robots and undo / reset. */
+/** Right monitor: the three bots riding on ELF-1 and their batteries. */
+/** Right monitor (240×130 canvas, warped into the screen): one row per bot, name · battery bar · number. */
 function BotScreen() {
-  const s = useMission((st) => st.state)
-  const canUndo = useMission((st) => st.history.length > 0 && !st.state.mission.departed)
-  const undo = useMission((st) => st.undo)
-  const reset = useMission((st) => st.reset)
+  const bots = useMission((st) => st.state.bots)
   return (
-    // Extra right/bottom padding: the bezel overlaps that edge of the painted screen.
-    <div className="num flex h-full flex-col justify-between gap-1 bg-[#04121f] pb-4 pl-4 pr-6 pt-3 text-[12px] text-frost">
-      {s.bots.map((b) => {
+    <div
+      className="num flex h-full flex-col justify-center gap-[11px] overflow-hidden bg-[#04121f] py-3.5 pl-7 pr-10 text-[14px] text-frost"
+      aria-label="Bot batteries"
+    >
+      {bots.map((b) => {
         const max = DATA.bots.find((d) => d.id === b.id)!.battery_units
         return (
-          <div key={b.id} className="flex items-center gap-2">
-            <span className={`w-[38%] truncate font-sans font-bold ${BOT_STYLE[b.id].color}`}>
-              {BOT_STYLE[b.id].emoji} {b.name}
-            </span>
+          <div key={b.id} className="flex h-5 items-center gap-2.5">
+            <span className={`w-[50px] font-sans text-[12px] font-bold tracking-wide ${BOT_STYLE[b.id].color}`}>{b.name}</span>
             <div className="h-2 flex-1 rounded-full bg-white/10">
               <motion.div className="h-full rounded-full bg-pine" animate={{ width: `${(b.battery_units / max) * 100}%` }} />
             </div>
-            <span className="w-6 text-right">{b.battery_units}</span>
+            <span className="w-6 text-right font-semibold">{b.battery_units}</span>
           </div>
         )
       })}
-      <div className="flex gap-2 font-sans">
-        <button onClick={undo} disabled={!canUndo} className="flex-1 rounded border border-ice/50 py-px text-[11px] hover:bg-ice/10 disabled:opacity-35">
-          ↶ Geri al
-        </button>
-        <button
-          onClick={() => {
-            if (s.mission.elapsed_min === 0 || confirm('Simülasyon başa dönsün mü?')) reset()
-          }}
-          className="flex-1 rounded border border-holly/60 py-px text-[11px] text-holly hover:bg-holly/10"
-        >
-          ⟲ Sıfırla
-        </button>
-      </div>
     </div>
   )
 }
@@ -227,10 +186,10 @@ function CrewScreen() {
   const crew = useMission((st) => st.state.crew)
   return (
     <div className="flex h-full flex-col justify-center bg-[#04170f] px-3 text-[12px] leading-snug text-pine">
-      <div className="mb-1 font-bold tracking-wider">MÜRETTEBAT</div>
+      <div className="mb-1 font-bold tracking-wider">CREW</div>
       {crew.map((c) => (
         <div key={c.id} className="truncate">
-          ● {c.name.split(' ')[0]} <span className="opacity-60">güvende</span>
+          ● {c.name.split(' ')[0]} <span className="opacity-60">safe</span>
         </div>
       ))}
     </div>
@@ -239,17 +198,21 @@ function CrewScreen() {
 
 function ForecastScreen() {
   const s = useMission((st) => st.state)
-  const cmp = compareLife(s)
-  const best = cmp ? (cmp.fast.launchReady ? cmp.fast : cmp.eco) : null
-  const rest = best ? null : previewPlan(s, remainingPlan(s)).final
-  const o2 = best ? best.oxygen : rest!.resources.oxygen_units
-  const min = best ? best.minutes : rest!.mission.elapsed_min
+  const best = bestPlan(s)
+  const spare = s.mission.departure_deadline_min - best.minutes
   return (
     <div className="num flex h-full flex-col justify-center bg-[#1a1404] px-3 text-[12px] leading-snug text-gold">
-      <div className="mb-1 font-sans font-bold tracking-wider">TAHMİN</div>
-      <div>ayrılış {min}. dk</div>
-      <div className={o2 < 60 ? 'text-holly' : ''}>O₂ {o2}</div>
-      <div className="text-frost/60">{s.mission.departed ? 'ayrıldı' : 'en iyi plan'}</div>
+      <div className="mb-1 font-sans font-bold tracking-wider">FORECAST</div>
+      {s.mission.departed ? (
+        <div>separated</div>
+      ) : best.launchReady ? (
+        <>
+          <div>depart min {best.minutes}</div>
+          <div className={spare < 20 ? 'text-holly' : ''}>Spare time {spare}</div>
+        </>
+      ) : (
+        <div className="text-holly">no route home</div>
+      )}
     </div>
   )
 }
@@ -260,57 +223,64 @@ function CeilingClock() {
   const s = useMission((st) => st.state)
   return (
     <div className="flex h-full flex-col items-center justify-center text-center" aria-live="polite">
-      <div className="text-[12px] font-bold tracking-[0.35em] text-ice">🎄 AURORA-26 · GÖREV KONTROL</div>
+      <div className="text-[12px] font-bold tracking-[0.35em] text-ice">🎄 AURORA-26 · MISSION CONTROL</div>
       <div className="num text-[27px] font-semibold text-frost drop-shadow-[0_0_8px_rgba(155,231,255,0.6)]">{formatUtc(simTime(s))}</div>
     </div>
   )
 }
 
-function Ticker() {
-  const log = useMission((st) => st.log)
-  const last = log[log.length - 1]
+const ceilChip =
+  'flex-1 rounded-md border border-ice/40 bg-void/75 text-[12px] font-semibold text-frost/90 shadow-[0_0_10px_rgba(0,0,0,0.6)] hover:border-ice hover:text-frost disabled:opacity-35'
+
+function CeilingControls({ side }: { side: 'left' | 'right' }) {
+  const s = useMission((st) => st.state)
+  const canUndo = useMission((st) => st.history.length > 0 && !st.state.mission.departed)
+  const undo = useMission((st) => st.undo)
+  const reset = useMission((st) => st.reset)
+  if (side === 'left')
+    return (
+      <div className="flex h-full gap-1.5">
+        <button onClick={undo} disabled={!canUndo} className={ceilChip}>
+          ↶ Undo
+        </button>
+        <button onClick={() => (s.mission.elapsed_min === 0 || confirm('Restart the simulation?')) && reset()} className={`${ceilChip} text-holly`}>
+          ⟲ Reset
+        </button>
+      </div>
+    )
   return (
-    <div className="flex h-full items-center justify-center gap-2 overflow-hidden text-[12px]">
-      <span className="font-bold tracking-widest text-ice">OLAY</span>
-      <AnimatePresence mode="wait">
-        <motion.span
-          key={last?.id}
-          initial={{ y: 10, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          exit={{ y: -10, opacity: 0 }}
-          className={`truncate ${last?.kind === 'error' ? 'text-holly' : last?.kind === 'ok' ? 'text-pine' : 'text-frost/80'}`}
-        >
-          {last?.text}
-        </motion.span>
-      </AnimatePresence>
+    <div className="flex h-full gap-1.5">
+      <SoundToggle className={ceilChip} />
     </div>
   )
 }
 
-/** Room navbar on the dashboard band, split around the projector beam. */
-function DashNav({ rooms }: { rooms: typeof ROOMS }) {
+function DashNav({ ids, onConsole }: { ids: string[]; onConsole: () => void }) {
   const s = useMission((st) => st.state)
   const room = useMission((st) => st.room)
-  const goRoom = useGoRoom()
   return (
-    <div className="flex h-full gap-1.5">
-      {rooms.map((r) => {
-        const m = getModule(s, r.id)
+    <div className="dash-tray flex h-full gap-1 p-1">
+      {ids.map((id) => {
+        const r = roomById(id)!
+        const m = getModule(s, id)
         const st = m ? STATUS_STYLE[m.status] : null
-        const ready = r.id === 'launch' && checkLaunch(s).ready && !s.mission.departed
-        const active = room === r.id
+        const console = id === 'launch'
+        const ready = console && checkLaunch(s).ready && !s.mission.departed
+        const active = room === id
+        const cost = shortestPath(s, s.location, r.location)?.minutes ?? 0
         return (
           <button
-            key={r.id}
-            onClick={() => goRoom(r.id)}
+            key={id}
+            onClick={() => (console ? onConsole() : goTo(id))}
             aria-current={active ? 'page' : undefined}
-            title={r.label}
-            className={`dash-key relative flex flex-1 flex-col items-center justify-center rounded-md text-[10px] font-bold leading-none transition ${
-              active ? 'dash-key-active text-gold' : 'text-frost/85 hover:text-frost'
+            aria-label={console ? 'Cockpit console' : `Go to ${r.label}, ${cost} minutes`}
+            title={console ? r.blurb : `${r.label} · ${cost} min corridor`}
+            className={`dash-key relative flex flex-1 flex-col items-center justify-center rounded-[5px] text-[8.5px] font-bold uppercase leading-none tracking-wider transition ${
+              active ? 'dash-key-active text-gold' : 'text-frost/70 hover:text-frost'
             } ${ready ? 'animate-pulse text-gold' : ''}`}
           >
-            <span className="text-[15px] leading-none">{r.icon}</span>
-            <span className="mt-0.5 truncate">{r.label.split(' ')[0]}</span>
+            <span className="text-[14px] leading-none">{r.icon}</span>
+            <span className="mt-[3px] max-w-full truncate px-0.5">{id === 'observe' ? 'Deck' : id === 'attitude' ? 'Nav' : r.label.split(' ')[0]}</span>
             <span className={`absolute right-1 top-1 h-1.5 w-1.5 rounded-full ${st ? st.dot : ready ? 'bg-gold' : 'bg-white/25'}`} aria-hidden />
           </button>
         )
@@ -326,7 +296,7 @@ function NovaHologram({ open, unread, onToggle, compact }: { open: boolean; unre
     <button
       onClick={onToggle}
       aria-expanded={open}
-      aria-label={open ? 'Miku sohbetini kapat' : 'Miku ile konuş'}
+      aria-label={open ? 'Close Miku chat' : 'Talk to Miku'}
       data-mood={mood}
       tabIndex={compact ? -1 : 0}
       className="group pointer-events-none relative flex h-full w-full items-end justify-center"
@@ -356,7 +326,11 @@ function NovaHologram({ open, unread, onToggle, compact }: { open: boolean; unre
             ))}
           </div>
         ) : (
-          <motion.div animate={{ y: [0, -8, 0] }} transition={{ duration: 3, repeat: Infinity }} className="flex flex-col items-center gap-2 transition group-hover:scale-105">
+          <motion.div
+            animate={{ y: [0, -8, 0] }}
+            transition={{ duration: 3, repeat: Infinity }}
+            className="flex flex-col items-center gap-2 transition group-hover:scale-105"
+          >
             <div className="opacity-90 drop-shadow-[0_0_24px_rgba(155,231,255,0.9)]">
               <NovaAvatar size={110} />
             </div>
@@ -364,13 +338,15 @@ function NovaHologram({ open, unread, onToggle, compact }: { open: boolean; unre
           </motion.div>
         )}
       </div>
-      {!open && !compact && (
+      {!open && !compact && unread > 0 && (
         <motion.span
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="absolute -top-4 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-ice/60 bg-void/70 px-3 py-1 text-[12px] text-ice shadow-[0_0_12px_rgba(155,231,255,0.5)]"
+          key={unread}
+          initial={{ scale: 0.4 }}
+          animate={{ scale: 1 }}
+          aria-label={`${unread} new from Miku`}
+          className="num absolute -top-3 left-1/2 grid h-8 min-w-8 -translate-x-1/2 place-items-center rounded-full border-2 border-void bg-holly px-2 text-[15px] font-bold text-white shadow-[0_0_14px_rgba(232,54,79,0.8)]"
         >
-          {unread > 0 ? `💬 ${unread} yeni mesaj · dokun` : '💬 Miku ile konuş'}
+          {unread}
         </motion.span>
       )}
     </button>
@@ -379,177 +355,194 @@ function NovaHologram({ open, unread, onToggle, compact }: { open: boolean; unre
 
 /* ---------- stage ---------- */
 
+/** The cockpit (ELF-1 at 'hab'). Miku and the console live here; other rooms are their own pages. */
 export function Cockpit() {
-  const host = useRef<HTMLDivElement>(null)
-  const scale = useStageScale(host)
+  const { host, scale } = useStageScale(STAGE_W, STAGE_H, 'cover')
   const room = useMission((st) => st.room)
   const setRoom = useMission((st) => st.setRoom)
-  const departed = useMission((st) => st.state.mission.departed)
   const novaCount = useMission((st) => st.messages.filter((m) => m.from === 'nova').length)
-  // Deep links for demos: ?room=power&chat=1
+  // Deep link for demos: ?chat=1
   const [chatOpen, setChatOpen] = useState(() => new URLSearchParams(location.search).get('chat') === '1')
   const [seen, setSeen] = useState(0)
+  // Opened by the ?chat=1 link: show the chat already risen (no animation on first paint).
+  const [chatAtLoad] = useState(chatOpen)
 
-  useEffect(() => {
-    closeChat = () => setChatOpen(false)
-  }, [])
-
-  const meta = roomById(room)
-  const roomOpen = room !== 'hab' && !!meta
-  const windowBusy = chatOpen || roomOpen
+  const consoleOpen = room === 'launch'
+  const windowBusy = chatOpen || consoleOpen
   const unread = chatOpen ? 0 : novaCount - seen
 
   const toggleChat = () => {
+    if (!chatOpen && consoleOpen) setRoom('hab')
     setChatOpen((o) => !o)
     setSeen(novaCount)
   }
-
-  useEffect(() => {
-    const r = new URLSearchParams(location.search).get('room')
-    if (r && roomById(r)) setRoom(r)
-  }, [setRoom])
+  const toggleConsole = () => {
+    setChatOpen(false)
+    setRoom(consoleOpen ? 'hab' : 'launch')
+  }
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || document.querySelector('[role="dialog"]')) return
       if (chatOpen) setChatOpen(false)
-      else if (roomOpen) setRoom('hab')
+      else if (consoleOpen) setRoom('hab')
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [roomOpen, chatOpen, setRoom])
+  }, [consoleOpen, chatOpen, setRoom])
 
-  const navRooms = ROOMS.filter((r) => r.id !== 'hab')
+  const keys = ROOMS.filter((r) => r.id !== 'hab').map((r) => r.id)
+  const gameOn = useNav((n) => n.screenGame) && consoleOpen
+  // Dev link ?play=… opens a game already zoomed in.
+  const [camInstant] = useState(() => import.meta.env.DEV && new URLSearchParams(location.search).has('play'))
+  const zoomCam = gameOn ? cameraOn(RECTS.windowSafe) : { scale: 1, x: 0, y: 0 }
 
   return (
     <div ref={host} className="fixed inset-0 overflow-hidden bg-void">
-      <div className="absolute left-1/2 top-1/2" style={{ width: STAGE_W, height: STAGE_H, transform: `translate(-50%, -50%) scale(${scale})` }}>
-        <h1 className="sr-only">Aurora-26 görev kontrol kokpiti</h1>
+      <div
+        className="absolute left-1/2 top-1/2"
+        style={{
+          width: STAGE_W,
+          height: STAGE_H,
+          transform: `translate(-50%, -50%) scale(${scale})`,
+        }}
+      >
+        <h1 className="sr-only">Aurora-26 mission control cockpit</h1>
+        {/* Camera: leans in to the window while a console mini-game runs. */}
+        <motion.div
+          className="absolute inset-0"
+          style={{ originX: 0, originY: 0 }}
+          animate={zoomCam}
+          transition={{
+            duration: camInstant ? 0 : 0.7,
+            ease: [0.4, 0, 0.2, 1],
+          }}
+        >
+          {/* layer 0: space */}
+          <SpaceBackdrop />
 
-        {/* layer 0: space */}
-        <SpaceBackdrop />
-
-        {/* layer 1: everything shown on window glass or on screens, behind the artwork */}
-        <AnimatePresence>
-          {windowBusy && (
-            <motion.div
-              key="glass"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="window-glass absolute"
-              style={rectStyle(RECTS.windowGlass)}
-              aria-hidden
-            />
-          )}
-        </AnimatePresence>
-        {!windowBusy && (
-          <At r={RECTS.ticker}>
-            <Ticker />
-          </At>
-        )}
-        <AnimatePresence mode="wait">
-          {windowBusy && (
-            <motion.section
-              key={chatOpen ? 'chat' : room}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.2 }}
-              className="absolute flex flex-col"
-              style={rectStyle(RECTS.windowSafe)}
-              aria-label={chatOpen ? 'Miku sohbet' : meta?.label}
-            >
-              <div className="mb-2 flex items-center justify-between text-[12px]">
-                {/* In chat the card below carries Miku's header, so the window shows only its controls. */}
-                <span className="font-bold tracking-[0.3em] text-ice">{chatOpen ? '' : `${meta!.icon} ${meta!.label.toLocaleUpperCase('tr-TR')}`}</span>
-                <div className="flex gap-2">
-                  {chatOpen && roomOpen && (
-                    <button onClick={() => setChatOpen(false)} className="rounded border border-ice/40 px-2 py-0.5 hover:bg-ice/10">
-                      ← {meta!.label}
-                    </button>
-                  )}
-                  <button
-                    onClick={() => (chatOpen ? setChatOpen(false) : setRoom('hab'))}
-                    className="rounded border border-ice/40 px-2 py-0.5 hover:bg-ice/10"
-                    aria-label="Kapat"
-                  >
+          {/* layer 1: everything shown on window glass or on screens, behind the artwork */}
+          <AnimatePresence>
+            {consoleOpen && (
+              <motion.div
+                key="glass"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="window-glass absolute"
+                style={rectStyle(RECTS.windowGlass)}
+                aria-hidden
+              />
+            )}
+          </AnimatePresence>
+          <AnimatePresence>
+            {consoleOpen && (
+              <motion.section
+                key="console"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.2 }}
+                className="absolute flex flex-col"
+                style={rectStyle(RECTS.windowSafe)}
+                aria-label="Cockpit console"
+              >
+                <div className="mb-1.5 flex items-center justify-between text-[12px]">
+                  <span className="font-bold tracking-[0.3em] text-ice">🎄 COCKPIT CONSOLE</span>
+                  <button onClick={() => setRoom('hab')} className="rounded border border-ice/40 px-2 py-0.5 hover:bg-ice/10" aria-label="Close">
                     ✕
                   </button>
                 </div>
-              </div>
-              <div className="holo-scroll min-h-0 flex-1 overflow-y-auto pr-1">
-                {chatOpen ? <NovaChat fill /> : room === 'launch' ? <LaunchView /> : <RoomView roomId={room} />}
-              </div>
-            </motion.section>
-          )}
-        </AnimatePresence>
-
-        <QuadScreen quad={SCREENS.left} w={240} h={150} label="Modül durumları">
-          <ModuleScreen />
-        </QuadScreen>
-        <QuadScreen quad={SCREENS.center} w={360} h={128} label="Kaynaklar">
-          <ResourceScreen />
-        </QuadScreen>
-        <QuadScreen quad={SCREENS.right} w={240} h={130} label="Robot bataryaları">
-          <BotScreen />
-        </QuadScreen>
-        <QuadScreen quad={SCREENS.farLeft} w={120} h={100} label="Mürettebat">
-          <CrewScreen />
-        </QuadScreen>
-        <QuadScreen quad={SCREENS.farRight} w={120} h={100} label="Ayrılış tahmini">
-          <ForecastScreen />
-        </QuadScreen>
-
-        {/* layer 2: the artwork (windows and screen interiors are transparent) */}
-        <img src="/cockpit.webp" alt="" width={STAGE_W} height={STAGE_H} className="pointer-events-none absolute inset-0 select-none" draggable={false} />
-
-        {/* layer 3: things physically inside the cockpit */}
-        <At r={RECTS.ceiling}>
-          <CeilingClock />
-        </At>
-        <nav aria-label="Odalar">
-          <At r={RECTS.navLeft}>
-            <DashNav rooms={navRooms.slice(0, 3)} />
-          </At>
-          <At r={RECTS.navRight}>
-            <DashNav rooms={navRooms.slice(3)} />
-          </At>
-        </nav>
-        <At r={RECTS.holo} className="z-10">
-          <NovaHologram open={chatOpen} unread={unread} onToggle={toggleChat} compact={windowBusy} />
-        </At>
-        <At r={RECTS.pad} className="z-10 flex items-center justify-center">
-          <button
-            onClick={toggleChat}
-            aria-label="Miku projektörü: sohbeti aç/kapat"
-            className={`rounded-full px-3 py-1 text-[11px] font-bold tracking-[0.3em] transition ${
-              windowBusy ? 'border border-ice/60 bg-void/70 text-ice shadow-[0_0_14px_rgba(155,231,255,0.6)] hover:bg-ice/15' : 'h-full w-full text-transparent'
-            }`}
-          >
-            {windowBusy && (
-              <span className="flex items-center gap-1.5">
-                {chatOpen ? '✕' : <NovaAvatar size={18} />} Miku{!chatOpen && unread > 0 ? ` · ${unread}` : ''}
-              </span>
+                <div className="holo-scroll relative min-h-0 flex-1 overflow-y-auto pr-1">
+                  <LaunchView />
+                </div>
+              </motion.section>
             )}
-          </button>
-        </At>
-      </div>
+          </AnimatePresence>
 
-      {departed && (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.2 }} className="holo-scroll fixed inset-0 z-40 overflow-y-auto bg-void/70 p-6 backdrop-blur-sm">
-          <div className="mx-auto max-w-5xl">
-            <Celebration />
-          </div>
+          <QuadScreen quad={SCREENS.left} w={255} h={150} label="Station map">
+            <MapScreen />
+          </QuadScreen>
+          <QuadScreen quad={SCREENS.center} w={360} h={128} label="Resources">
+            <ResourceScreen />
+          </QuadScreen>
+          <QuadScreen quad={SCREENS.right} w={240} h={130} label="Bot batteries">
+            <BotScreen />
+          </QuadScreen>
+          <QuadScreen quad={SCREENS.farLeft} w={120} h={100} label="Crew">
+            <CrewScreen />
+          </QuadScreen>
+          <QuadScreen quad={SCREENS.farRight} w={120} h={100} label="Departure forecast">
+            <ForecastScreen />
+          </QuadScreen>
+
+          {/* layer 2: the artwork (windows and screen interiors are transparent) */}
+          <img src="/cockpit.webp" alt="" width={STAGE_W} height={STAGE_H} className="pointer-events-none absolute inset-0 select-none" draggable={false} />
+
+          {/* layer 3: things physically inside the cockpit */}
+          <At r={RECTS.ceiling}>
+            <CeilingClock />
+          </At>
+          <At r={RECTS.ceilLeft}>
+            <CeilingControls side="left" />
+          </At>
+          <At r={RECTS.ceilRight}>
+            <CeilingControls side="right" />
+          </At>
+          <nav aria-label="Rooms">
+            <At r={RECTS.navLeft}>
+              <DashNav ids={keys.slice(0, 3)} onConsole={toggleConsole} />
+            </At>
+            <At r={RECTS.navRight}>
+              <DashNav ids={keys.slice(3)} onConsole={toggleConsole} />
+            </At>
+          </nav>
+          <At r={RECTS.holo} className="z-10">
+            <NovaHologram open={chatOpen} unread={unread} onToggle={toggleChat} compact={windowBusy} />
+          </At>
+          {/* Miku's chat: a large hologram rising out of the projector, in front of the cockpit */}
+          <AnimatePresence>
+            {chatOpen && (
+              <motion.section
+                key="chat"
+                initial={chatAtLoad ? false : { opacity: 0, scaleY: 0.05, scaleX: 0.4 }}
+                animate={{ opacity: 1, scaleY: 1, scaleX: 1 }}
+                exit={{ opacity: 0, scaleY: 0.05, scaleX: 0.4 }}
+                transition={{ type: 'spring', stiffness: 170, damping: 20 }}
+                className="holo-chat absolute z-20 flex flex-col rounded-2xl p-3"
+                style={{ ...rectStyle(RECTS.chat), originY: 1 }}
+                aria-label="Miku chat"
+              >
+                <button
+                  onClick={() => setChatOpen(false)}
+                  className="absolute right-4 top-4 z-10 rounded border border-ice/50 bg-void/60 px-2 py-0.5 text-[13px] hover:bg-ice/15"
+                  aria-label="Close chat"
+                >
+                  ✕
+                </button>
+                <NovaChat fill big />
+              </motion.section>
+            )}
+          </AnimatePresence>
+          <At r={RECTS.pad} className="z-10 flex items-center justify-center">
+            <button
+              onClick={toggleChat}
+              aria-label="Miku projector: open or close chat"
+              className={`rounded-full px-3 py-1 text-[11px] font-bold tracking-[0.3em] transition ${
+                windowBusy
+                  ? 'border border-ice/60 bg-void/70 text-ice shadow-[0_0_14px_rgba(155,231,255,0.6)] hover:bg-ice/15'
+                  : 'h-full w-full text-transparent'
+              }`}
+            >
+              {windowBusy && (
+                <span className="flex items-center gap-1.5">
+                  {chatOpen ? '✕' : <NovaAvatar size={18} />} Miku
+                  {!chatOpen && unread > 0 ? ` · ${unread}` : ''}
+                </span>
+              )}
+            </button>
+          </At>
         </motion.div>
-      )}
-
-      <div className="rotate-hint fixed inset-0 z-50 hidden place-items-center bg-void/95 p-8 text-center text-frost">
-        <div>
-          <div className="text-5xl">📱↻</div>
-          <p className="mt-4 text-lg font-semibold">Kokpit için cihazı yatay çevirin</p>
-          <p className="mt-1 text-sm text-frost/60">Aurora-26 geniş ekranda en iyi görünür.</p>
-        </div>
       </div>
     </div>
   )

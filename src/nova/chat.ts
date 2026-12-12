@@ -1,6 +1,6 @@
 import { checkLaunch, minutesLeft, oxygenRate } from '../sim/engine'
 import type { SimState } from '../sim/types'
-import { commsText, compareText, recommend, recommendText, statusText, warnings } from './advisor'
+import { commsText, compareText, recommend, recommendedRoom, recommendText, statusText, warnings } from './advisor'
 
 export interface NovaReply {
   text: string
@@ -10,67 +10,63 @@ export interface NovaReply {
 
 const has = (q: string, words: string[]) => words.some((w) => q.includes(w))
 
-/** Keyword intents in Turkish. Returns null when no rule matches. */
+/** Keyword intents. Returns null when no rule matches (then the LLM, if configured, answers). */
 export function ruleReply(s: SimState, input: string): NovaReply | null {
-  const q = input.toLocaleLowerCase('tr-TR')
+  const q = input.toLowerCase()
 
-  if (has(q, ['fast', 'eco', 'hızlı', 'ekonomik', 'düşük güç', 'karşılaştır', 'filtre']))
+  if (has(q, ['fast', 'eco', 'filter', 'compare']))
     return { text: compareText(s), source: 'rules', gotoRoom: 'life' }
-  if (has(q, ['iletişim', 'comms', 'sinyal', 'kablo']))
-    return { text: commsText(s), source: 'rules', gotoRoom: 'comms' }
-  if (has(q, ['sıradaki', 'sonraki', 'ne yap', 'öner', 'şimdi ne', 'next', 'hangi görev']))
-    return { text: recommendText(s), source: 'rules', gotoRoom: recommend(s)?.moduleId }
-  if (has(q, ['durum', 'rapor', 'status', 'özet', 'nasıl gidiyor']))
+  if (has(q, ['comms', 'family', 'message', 'signal']))
+    return { text: commsText(s), source: 'rules', gotoRoom: 'launch' }
+  if (has(q, ['next', 'what now', 'what should', 'suggest', 'recommend', 'where']))
+    return { text: recommendText(s), source: 'rules', gotoRoom: viewFor(recommendedRoom(s)) }
+  if (has(q, ['status', 'report', 'summary', 'how are we']))
     return { text: statusText(s), source: 'rules' }
-  if (has(q, ['oksijen', 'o2', 'o₂', 'hava', 'co2', 'co₂'])) {
+  if (has(q, ['oxygen', 'o2', 'o₂', 'air', 'co2', 'co₂'])) {
     const r = s.resources
     return {
       source: 'rules',
       gotoRoom: 'life',
-      text: `O₂ ${r.oxygen_units} birim. Şu an ${oxygenRate(s)}/dk harcanıyor (yaşam destek ${oxygenRate(s) === 2 ? 'arızalı' : 'onarıldı'}). Oksijen yalnız görev süresince harcanır; ayrılışta en az ${r.minimum_oxygen_at_departure} gerekli.`,
+      text: `O₂ ${r.oxygen_units}. Burning ${oxygenRate(s)}/min right now (life support ${oxygenRate(s) === r.oxygen_rate_faulted_per_min ? 'broken' : 'fixed'}). Oxygen drains during tasks AND trips. We need at least ${r.minimum_oxygen_at_departure} at departure.`,
     }
   }
-  if (has(q, ['enerji', 'güç', 'power', 'voltaj']))
+  if (has(q, ['energy', 'power', 'voltage']))
     return {
       source: 'rules',
       gotoRoom: 'power',
-      text: `İstasyon enerjisi ${s.resources.energy_units}. Yalnız görev maliyetleriyle azalır; ayrılışta en az ${s.resources.minimum_energy_at_departure} gerekli. Robot bataryası ayrı bir kaynaktır.`,
+      text: `Station energy ${s.resources.energy_units}. Only tasks spend it; trips don't. We need at least ${s.resources.minimum_energy_at_departure} at departure. Bot batteries are separate.`,
     }
-  if (has(q, ['robot', 'bot', 'batarya', 'spark', 'patch', 'scout']))
+  if (has(q, ['bot', 'battery', 'spark', 'patch', 'scout']))
     return {
       source: 'rules',
-      text:
-        s.bots
-          .map((b) => `• ${b.name}: ${b.battery_units} batarya, yetenek: ${b.skills.join(', ')}`)
-          .join('\n') + '\nŞarj mümkün değil; her görevin batarya maliyeti seçilen robottan düşer.',
+      text: s.bots.map((b) => `• ${b.name}: ${b.battery_units} battery, skills: ${b.skills.join(', ')}`).join('\n') + '\nNo recharging: each task drains the bot you pick.',
     }
-  if (has(q, ['fırlat', 'ayrıl', 'kalkış', 'launch', 'eve', 'hazır mı']))
+  if (has(q, ['launch', 'separat', 'depart', 'home', 'ready']))
+    return { source: 'rules', gotoRoom: 'launch', text: checkLaunch(s).items.map((i) => `${i.ok ? '✅' : '❌'} ${i.label} — ${i.detail}`).join('\n') }
+  if (has(q, ['time', 'minute', 'clock', 'deadline']))
     return {
       source: 'rules',
-      gotoRoom: 'launch',
-      text: checkLaunch(s)
-        .items.map((i) => `${i.ok ? '✅' : '❌'} ${i.label} — ${i.detail}`)
-        .join('\n'),
+      text: `Minute ${s.mission.elapsed_min}; ${minutesLeft(s)} min to the deadline. The clock only moves when you run a task or walk a corridor, never while you think.`,
     }
-  if (has(q, ['zaman', 'süre', 'saat', 'dakika']))
+  if (has(q, ['risk', 'warning', 'danger', 'problem']))
+    return { source: 'rules', text: warnings(s).join('\n') || 'The best route from here still gets everyone home.' }
+  if (has(q, ['help', 'how to play', 'rules']))
     return {
       source: 'rules',
-      text: `Geçen ${s.mission.elapsed_min} dk; son ayrılışa ${minutesLeft(s)} dk var. Zaman yalnız görevler çalışırken ilerler, bekledikçe değil.`,
-    }
-  if (has(q, ['risk', 'uyarı', 'tehlike', 'sorun']))
-    return { source: 'rules', text: warnings(s).join('\n') || 'Şu an mevcut kaynaklarla ayrılış planı güvende görünüyor.' }
-  if (has(q, ['yardım', 'help', 'nasıl oyna', 'kural']))
-    return {
-      source: 'rules',
-      text: 'Üst menüden bir odaya girin, görev kartında robot seçin, kısa onarım oyununu bitirin. Her görev süre, enerji, batarya ve parça harcar. Geçersiz komut hiçbir şey harcamaz. Bana "durum", "sıradaki", "fast mı eco mu", "iletişim gerekli mi" diye sorabilirsiniz.',
+      text: 'Pick a room, travel there (each corridor costs 10 min), pick a bot on a task card and finish the short repair game. Tasks cost time, energy, battery and parts. Invalid commands cost nothing. Ask me "status", "next", "fast or eco?", "is comms needed?".',
     }
   return null
 }
+
+/** Maps a physical room to the view that shows it (the cockpit's tasks live in the launch view). */
+const viewFor = (room?: string) => (room === 'hab' ? 'launch' : room)
 
 /** Compact, factual state summary sent to the LLM. The LLM only talks; it never changes state. */
 export function stateSummary(s: SimState): string {
   return JSON.stringify({
     elapsed_min: s.mission.elapsed_min,
+    location: s.location,
+    map: s.station_map,
     minutes_left: minutesLeft(s),
     departed: s.mission.departed,
     resources: s.resources,
@@ -82,7 +78,7 @@ export function stateSummary(s: SimState): string {
     })),
     completed: s.completed_action_ids,
     actions: s.repair_actions.map((a) => ({
-      id: a.id, name: a.name, skill: a.required_skill, min: a.duration_min, energy: a.energy_cost,
+      id: a.id, name: a.name, room: a.room_id, optional: !!a.optional, skill: a.required_skill, min: a.duration_min, energy: a.energy_cost,
       battery: a.battery_cost, parts: a.parts_required, depends_on: a.depends_on, exclusive_with: a.exclusive_with,
     })),
     logs: s.event_logs.map(({ module_id, severity, message }) => ({ module_id, severity, message })),
@@ -111,7 +107,7 @@ export async function askNova(s: SimState, input: string, history: { role: 'user
   } catch {
     return {
       source: 'offline',
-      text: `Ana iletişim hattı kesintili, serbest sohbet şu an çevrimdışı. 📡 Yerel çekirdekten cevap veriyorum:\n${recommendText(s)}`,
+      text: `Main comms link is down, so free chat is offline. 📡 Answering from my local core:\n${recommendText(s)}`,
     }
   }
 }

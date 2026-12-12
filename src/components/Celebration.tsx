@@ -8,16 +8,16 @@ export function Celebration() {
   const arrival = new Date(s.arrival_time!)
   const deadline = new Date(s.mission.arrival_deadline)
   const spare = Math.round((deadline.getTime() - arrival.getTime()) / 60000)
-  const life = s.completed_action_ids.includes('life_fast') ? 'Hızlı filtre' : 'Düşük güç testi'
+  const life = s.completed_action_ids.includes('life_fast') ? 'Fast filter' : 'Eco filter'
   const stats = [
-    ['Ayrılış', formatUtc(simTime(s))],
-    ['Varış', formatUtc(arrival)],
-    ['Noel sabahına pay', `${spare} dk`],
-    ['Kalan enerji', `${s.resources.energy_units} / ${DATA.resources.energy_units}`],
-    ['Kalan oksijen', `${s.resources.oxygen_units} / ${DATA.resources.oxygen_units}`],
-    ['Yaşam destek planı', life],
-    ['İletişim', s.completed_action_ids.includes('comms_fix') ? 'Onarıldı 📡' : 'Atlandı'],
-    ['Komut sayısı', String(s.completed_action_ids.length)],
+    ['Separated', formatUtc(simTime(s))],
+    ['Arrival', formatUtc(arrival)],
+    ['Spare before Christmas morning', `${spare} min`],
+    ['Energy left', `${s.resources.energy_units} / ${DATA.resources.energy_units}`],
+    ['Oxygen left', `${s.resources.oxygen_units} / ${DATA.resources.oxygen_units}`],
+    ['Life support plan', life],
+    ['Family comms', s.completed_action_ids.includes('comms_fix') ? 'Live 📡' : 'Skipped'],
+    ['Tasks done', String(s.completed_action_ids.length)],
   ]
 
   return (
@@ -43,10 +43,10 @@ export function Celebration() {
       </div>
 
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 2.6 }} className="relative text-center">
-        <p className="text-xs font-bold tracking-[0.3em] text-gold">GÖREV BAŞARILI</p>
-        <h1 className="mt-2 text-4xl font-bold sm:text-5xl">Mutlu Noeller, Aurora-26! 🎄</h1>
+        <p className="text-xs font-bold tracking-[0.3em] text-gold">MISSION SUCCESS</p>
+        <h1 className="mt-2 text-4xl font-bold sm:text-5xl">Merry Christmas, Aurora-26! 🎄</h1>
         <p className="mt-2 text-frost/75">
-          Kapsül {formatUtc(arrival)}'de Dünya'da. Noel sabahından {spare} dakika önce, dört astronot da evde.
+          The capsule lands at {formatUtc(arrival)}: {spare} minutes before Christmas morning, all four astronauts are home.
         </p>
       </motion.div>
 
@@ -78,7 +78,7 @@ export function Celebration() {
 
       <div className="mt-6 text-center">
         <button onClick={reset} className="rounded-xl border border-ice px-6 py-3 font-semibold text-ice hover:bg-ice/10">
-          ⟲ Yeni görev: tekrar oyna
+          ⟲ New mission: play again
         </button>
       </div>
     </div>

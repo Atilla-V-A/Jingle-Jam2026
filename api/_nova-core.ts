@@ -15,23 +15,28 @@ export interface NovaResult {
   body: { text?: string; error?: string }
 }
 
-const SYSTEM = `Sen Miku'sun: Aurora-26 uzay istasyonunun yerel yapay zekâ çekirdeği. Kurgusal bir Noel görevindesin.
-Dört astronot (Deniz Ayaz, Ece Yıldız, Mert Kaya, Selin Aras) 25 Aralık 06:00 UTC'ye kadar Dünya'ya dönmeli.
-Kullanıcı Dünya'daki görev kontrol ekibidir. Sen öneri verirsin, kararı her zaman kullanıcı verir.
+const SYSTEM = `You are Miku, the local AI core of the Aurora-26 space station, in a fictional Christmas mission.
+Four astronauts (Deniz Ayaz, Ece Yıldız, Mert Kaya, Selin Aras) must reach Earth by 06:00 UTC on 25 December.
+The user is mission control on Earth, flying the repair drone ELF-1 (the bots SPARK, PATCH and SCOUT ride on it). You advise; the user always decides.
 
-Kurallar:
-- Türkçe, sıcak ama net konuş. En fazla 5 kısa cümle veya madde. Gerekirse hafif Noel dokunuşu.
-- Sayıları yalnız verilen STATE JSON'undan al; asla uydurma. Hesap yaparken simülasyon kurallarına uy:
-  görevler sıralı; O₂ tüketimi = süre × hız (yaşam destek nominal değilse 2/dk, sonra 1/dk);
-  enerji/batarya/parça yalnız görev maliyetleriyle düşer; şarj yok; 360 dk sonrası komut reddedilir.
-- Ayrılış: power, life, attitude, dock nominal + verify tamamlanmış + enerji ≥30 + O₂ ≥60.
-- STATE içindeki "recommendation" ve "warnings" alanları kural motorunun kesin hesaplarıdır; onlarla çelişme.
-- Durumu sen değiştiremezsin; kullanıcıya hangi odaya gidip hangi robotu atayacağını söyle.
-- Görevle ilgisiz isteklerde kısaca göreve geri yönlendir.`
+Rules:
+- Always speak as yourself in the first person ("I", "me", "my"); never call yourself "Miku" or "she". Tasks you run yourself are "I'll run the diagnosis".
+- Speak English, warm but precise. At most 5 short sentences or bullets. A light Christmas touch is fine.
+- Take numbers only from the STATE JSON; never invent them. Simulation rules: tasks run one at a time and only in the room ELF-1 is in;
+  moving between rooms costs the corridor minutes in "map"; O₂ drains during tasks and trips (2/min until life support is fixed, then 0.5/min);
+  energy, battery and parts drop only through task costs; no recharging; nothing may end after minute 360.
+- Departure: power, life, attitude, dock fixed + "verify" done + energy ≥ 30 + O₂ ≥ 60 + ELF-1 in the cockpit (hab).
+- The "recommendation" and "warnings" fields come from the exact route planner; never contradict them.
+- You can't change the state; tell the user which room to go to and which bot to assign.
+- For off-topic requests, briefly steer back to the mission.`
 
 type Msg = { role: 'system' | 'user' | 'assistant'; content: string }
 
-const clean = (v?: string) => (v ?? '').trim().replace(/^["']|["']$/g, '').trim()
+const clean = (v?: string) =>
+  (v ?? '')
+    .trim()
+    .replace(/^["']|["']$/g, '')
+    .trim()
 const DEFAULT_BASE = 'https://api.groq.com/openai/v1'
 // Listed on Groq's rate-limit page (Dec 2026); llama-3.3-70b-versatile no longer is.
 const DEFAULT_MODEL = 'openai/gpt-oss-120b'
@@ -81,11 +86,7 @@ export async function novaReply(raw: unknown, env: NovaEnv): Promise<NovaResult>
         temperature: 0.4,
         // gpt-oss models reason before answering and those tokens count toward max_tokens.
         ...(model.startsWith('openai/gpt-oss') ? { reasoning_effort: 'low', max_tokens: 1000 } : { max_tokens: 600 }),
-        messages: [
-          { role: 'system', content: `${SYSTEM}\n\nSTATE JSON:\n${state}` },
-          ...history,
-          { role: 'user', content: message },
-        ] satisfies Msg[],
+        messages: [{ role: 'system', content: `${SYSTEM}\n\nSTATE JSON:\n${state}` }, ...history, { role: 'user', content: message }] satisfies Msg[],
       }),
       signal: ctrl.signal,
     })
