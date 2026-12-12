@@ -5,6 +5,7 @@ import { BOT_STYLE, NOVA_STYLE } from '../rooms'
 import { getAction, getPartName, NOVA_BOT, skillLabel, validateAction } from '../sim/engine'
 import { useMission } from '../store/useMission'
 import { TaskLogo } from '../station/TaskLogos'
+import { NextArrow } from '../station/NextMark'
 
 export function TaskCard({ actionId, onStart }: { actionId: string; onStart: (botId: string, actionId: string) => void }) {
   const s = useMission((st) => st.state)
@@ -92,9 +93,10 @@ export function TaskCard({ actionId, onStart }: { actionId: string; onStart: (bo
                 e.stopPropagation()
                 pick(NOVA_BOT)
               }}
-              className="w-full rounded-lg border border-ice/60 bg-ice/10 px-2 py-1.5 text-[12px] font-bold hover:bg-ice/20"
+              className="relative w-full rounded-lg border border-ice/60 bg-ice/10 px-2 py-1.5 text-[12px] font-bold hover:bg-ice/20"
             >
               <span className={NOVA_STYLE.color}>{NOVA_STYLE.emoji} Run with Miku</span>
+              {recommended && <NextArrow size={18} gap={2} />}
             </button>
           ) : (
             <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Assign a bot">
@@ -104,7 +106,7 @@ export function TaskCard({ actionId, onStart }: { actionId: string; onStart: (bo
                   <button
                     key={b.id}
                     onClick={() => pick(b.id)}
-                    className={`rounded-lg border px-1 py-1 text-[11px] leading-tight transition ${
+                    className={`relative rounded-lg border px-1 py-1 text-[11px] leading-tight transition ${
                       fits ? 'border-ice/60 bg-ice/10 hover:bg-ice/20' : 'border-line bg-void/40 text-frost/50 hover:border-holly/50'
                     }`}
                     aria-label={`Assign ${b.name}${fits ? '' : ' (wrong skill)'}`}
@@ -113,6 +115,7 @@ export function TaskCard({ actionId, onStart }: { actionId: string; onStart: (bo
                       {BOT_STYLE[b.id].emoji} {b.name}
                     </div>
                     <div className="num text-[10px] opacity-80">🔋 {b.battery_units}</div>
+                    {recommended && rec.botId === b.id && <NextArrow size={18} gap={2} />}
                   </button>
                 )
               })}

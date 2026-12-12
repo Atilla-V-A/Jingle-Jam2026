@@ -120,7 +120,7 @@ export function WhatsNext({ onClose }: { onClose: () => void }) {
             <button
               key={c.label}
               onClick={() => choose(c)}
-              className={`rounded-xl border px-3 py-2 text-left hover:border-ice ${c.star ? 'border-gold/70 bg-gold/10' : 'border-line bg-void/60'}`}
+              className={`rounded-xl border px-3 py-2 text-left hover:border-ice ${c.star ? 'go-glow border-gold bg-gold/10' : 'border-line bg-void/60'}`}
             >
               <div className="flex items-center justify-between gap-2 text-[15px] font-semibold">
                 <span>{c.label}</span>

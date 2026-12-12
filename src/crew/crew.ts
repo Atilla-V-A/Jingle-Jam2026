@@ -4,7 +4,7 @@ import type { SimState } from '../sim/types'
 
 /**
  * The three crew members you can talk to (original characters). Their ids match the astronauts in
- * space_station.json; Commander Deniz is up in the capsule running the separation checklist.
+ * space_station.json; the commander, "Player", is the one playing.
  * Lines are written to be read aloud in a visual-novel box: short, warm, a little funny.
  */
 export interface CrewMember {
@@ -63,12 +63,7 @@ export const CREW: CrewMember[] = [
         "Ka... me... ha... me... nope! Not inside a space station. The Commander said if I blow a hole in the hull I'm walking home. So I just hold the cables really, really tight instead.",
     },
     home: 'Food first. Like, a LOT of food. Then a big hug for Chi-Chi, Gohan and Goten. Chi-Chi said: "Save me the fighting. Just come home hungry."',
-    calm: [
-      "Nice! You're getting stronger every fix.",
-      "This is fun! It's like training, but with wrenches.",
-      "Don't hold back. The station can take it now.",
-      'The power hums way better already. I can feel it!',
-    ],
+    calm: ["Nice! Let's see how strong you really are.", "This is fun! It's like training, but with wrenches.", "Don't hold back. Every second counts."],
     tense: [
       "It's getting tough. That's when you power up, right?",
       "Don't panic. A real fighter keeps their eyes on the next move.",
@@ -157,7 +152,6 @@ export const CREW: CrewMember[] = [
     calm: [
       'Good. Slow and steady, like collecting spells.',
       'Himmel would have liked you. He never gave up on boring jobs either.',
-      'The air is cleaner already. I can tell.',
       "Don't rush. But don't sleep in, either. Fern taught me that.",
     ],
     tense: [
@@ -203,11 +197,43 @@ export function advice(c: CrewMember, s: SimState): string {
 }
 
 /** A short line after a task was finished, from a random crew member. */
-export function afterTask(s: SimState, actionId: string): { id: string; text: string } {
+/** What each crew member says about the system in their room: one line while it is broken, one once it is fixed. */
+const ROOM_STATUS: Record<string, { module: string; broken: string[]; fixed: string[] }> = {
+  crew_02: {
+    module: 'power',
+    broken: ["The fuse bays are smoking! Let's power this place back up.", 'No power, no fight. Fix the bus and everything else wakes up!'],
+    fixed: ['The power hums way better now. I can feel it!', "Power's back! Now that's what I call a power-up."],
+  },
+  crew_04: {
+    module: 'life',
+    broken: ['The air is getting heavy. The filter needs replacing before anything else.', 'Breathing costs more every minute this filter stays broken.'],
+    fixed: ['The air is cleaner now. I can tell.', 'Good. We can breathe slowly again.'],
+  },
+  crew_03: {
+    module: 'attitude',
+    broken: ["The station's tilted 12 degrees. Even I can't punch that straight.", 'Navigation board is dead. We need it before the capsule can let go.'],
+    fixed: ['Steady now. Nice.', "Navigation's back. Huh, that was quick."],
+  },
+}
+
+/** A line about their own room's system, true to its current state. */
+export function statusLine(s: SimState, crewId: string): string | undefined {
+  const r = ROOM_STATUS[crewId]
+  const m = r && getModule(s, r.module)
+  if (!m) return undefined
+  const pool = m.status === 'nominal' ? r.fixed : r.broken
+  return pool[Math.floor(Math.random() * pool.length)]
+}
+
+/** Which room each crew member stands in (their screen). Only there do they speak up on their own. */
+export const CREW_ROOM: Record<string, string> = { crew_02: 'power', crew_04: 'life', crew_03: 'attitude' }
+export const crewInRoom = (room: string) => Object.keys(CREW_ROOM).find((id) => CREW_ROOM[id] === room)
+
+export function afterTask(s: SimState, actionId: string, crewId?: string): { id: string; text: string } {
   const a = getAction(s, actionId)
   const modId = a ? Object.keys(a.module_updates)[0] : undefined
   const m = modId ? getModule(s, modId) : undefined
-  const c = CREW[Math.floor(Math.random() * CREW.length)]
+  const c = (crewId && crewById(crewId)) || CREW[Math.floor(Math.random() * CREW.length)]
   const name = a?.name ?? 'that job'
   const fixed = m && m.status === 'nominal' ? ` ${m.name} is back online!` : ''
   const lines: Record<string, string[]> = {

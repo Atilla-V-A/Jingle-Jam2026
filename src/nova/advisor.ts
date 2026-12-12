@@ -83,6 +83,12 @@ export function recommendedRoom(s: SimState): string | undefined {
   return r ? (r.kind === 'travel' ? r.to : r.roomId) : undefined
 }
 
+/** Where the next step happens (a location id): the recommended room, or the cockpit when only separation is left. */
+export function nextStop(s: SimState): string | undefined {
+  if (s.mission.departed) return undefined
+  return recommendedRoom(s) ?? (checkLaunch(s).ready ? s.launch_requirements.launch_room : undefined)
+}
+
 /** Soft warnings. NOVA warns; the human decides. */
 export function warnings(s: SimState): string[] {
   if (s.mission.departed) return []
@@ -202,13 +208,19 @@ export function afterActionText(prev: SimState, next: SimState, d: ActionDelta):
   return parts.join('\n')
 }
 
-export function introText(s: SimState): string {
+/** Miku's first words, in two messages: the rules first (above all, what moving costs), then where to start. */
+export function rulesText(s: SimState): string {
   return [
-    'Mission control, this is Miku. 🎄 Calling from Aurora-26.',
+    'Commander, this is Miku. 🎄 Calling from Aurora-26.',
     `Our ${s.crew.length} astronauts must be home by 06:00 UTC Christmas morning. The trip takes ${s.mission.return_duration_min} min, so we have ${s.mission.departure_deadline_min} min to repair and separate.`,
+    "Before you move, the most important rule: every trip to another room costs 10 to 30 minutes of our clock, and the oxygen we breathe on the way. Plan the route; don't wander.",
+    'The observation deck is free to visit, any time.',
     'You fly ELF-1, the repair drone; SPARK, PATCH and SCOUT ride with it. A job can only be done in the room ELF-1 is in.',
-    'Important: every trip to another room costs 10 to 30 minutes of our clock and the oxygen we breathe on the way, so plan the route and don\'t wander.',
-    s.nova_messages.find((m) => m.id === 'nova_01')?.message ?? '',
-    'I suggest; you decide.',
   ].join('\n')
+}
+
+export function introText(s: SimState): string {
+  return [s.nova_messages.find((m) => m.id === 'nova_01')?.message ?? '', 'First a quick tour of the cockpit, so you know what every screen means. Then my first stop is the console, right here. I suggest; you decide.']
+    .filter(Boolean)
+    .join('\n')
 }

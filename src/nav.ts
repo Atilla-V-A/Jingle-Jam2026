@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { roomById } from './rooms'
 import { playDoor } from './sound'
-import { shortestPath } from './sim/engine'
+import { travelMinutes } from './sim/engine'
 import { useMission } from './store/useMission'
 
 /** Door transition shown while ELF-1 moves between station rooms. */
@@ -52,19 +52,24 @@ export function goTo(viewId: string): boolean {
   const target = roomById(viewId)
   if (!target || useNav.getState().door) return false
   const here = mission.state.location
+  // The observation deck is free to visit from anywhere: a look outside, ELF-1 stays where it is.
+  if (viewId === 'observe') {
+    if (mission.room !== 'observe') doorSwap(viewId, target.label, 0)
+    return true
+  }
   if (target.location === here) {
     // Cockpit and observation deck share a room but are separate pages: walk through the door, no corridor.
     if (viewId === 'observe' || mission.room === 'observe') doorSwap(viewId, target.label, 0)
     else mission.setRoom(viewId)
     return true
   }
-  const route = shortestPath(mission.state, here, target.location)
+  const minutes = travelMinutes(mission.state, target.location)
   const v = mission.travel(target.location)
   if (!v.ok) {
     showToast(`Can't move: ${v.reasons.join(' ')}`)
     return false
   }
-  doorSwap(viewId, target.label, route?.minutes ?? 0)
+  doorSwap(viewId, target.label, minutes ?? 0)
   return true
 }
 

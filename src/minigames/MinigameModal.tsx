@@ -33,7 +33,7 @@ const GAMES: Record<string, (done: () => void, part: string) => React.ReactNode>
 
 /** One line that says exactly what to do, shown above every game. */
 export const GOALS: Record<string, string> = {
-  diagnose: 'Tap the root-cause alarm, then the others in a working repair order.',
+  diagnose: 'Four questions: tap the alarm each one asks for, in repair order.',
   scan: 'Find the 2 bad bays: one has low volts, one runs hot (over 60 °C).',
   power_fix: 'Drag each cable to the socket with its symbol in the KEY.',
   comms_fix: 'Drag each cable to the socket with its symbol in the KEY.',
@@ -77,10 +77,10 @@ function useMinigame(botId: string, actionId: string, onClose: () => void) {
 
 /**
  * The mini-game played on a room's own screen: the game is laid out at a fixed design width and
- * scaled to fit the screen box (whatever its shape). Title and Cancel/Skip float over the page.
+ * scaled to fit the screen box (whatever its shape). Cancel/Skip float at the bottom; no banner drops in from the top.
  */
 export function ScreenGame({ botId, actionId, onClose, instant = false }: { botId: string; actionId: string; onClose: () => void; instant?: boolean }) {
-  const { a, who, cost, game, complete, goal } = useMinigame(botId, actionId, onClose)
+  const { game, complete } = useMinigame(botId, actionId, onClose)
   const outer = useRef<HTMLDivElement>(null)
   const inner = useRef<HTMLDivElement>(null)
   const [k, setK] = useState(1)
@@ -116,18 +116,6 @@ export function ScreenGame({ botId, actionId, onClose, instant = false }: { botI
       </motion.div>
       {createPortal(
         <>
-          <motion.div initial={{ y: -80 }} animate={{ y: 0 }} className="panel fixed left-1/2 top-3 z-50 flex -translate-x-1/2 items-center gap-4 px-4 py-2">
-            <div>
-              <div className={`text-[11px] font-bold tracking-wider ${who.color}`}>
-                {who.emoji} {who.name} ON THE JOB
-              </div>
-              <h2 id="mg-title" className="text-lg font-bold leading-tight">
-                {a.name}
-              </h2>
-              <div className="mt-0.5 text-[13px] font-semibold text-gold">🎯 Goal: {goal}</div>
-              <div className="num text-[11px] text-frost/60">{cost}</div>
-            </div>
-          </motion.div>
           <motion.div initial={{ y: 80 }} animate={{ y: 0 }} className="fixed bottom-3 left-1/2 z-50 flex -translate-x-1/2 gap-3 text-sm">
             <button onClick={onClose} className="panel px-4 py-2 text-frost/80 hover:text-frost">
               ✕ Cancel <span className="text-frost/50">(nothing is spent)</span>

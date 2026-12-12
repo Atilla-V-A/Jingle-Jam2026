@@ -25,7 +25,7 @@ const CHAPTERS = [
 
 /**
  * English storytelling intro shown at the start of every new game, narrated by Miku, with a Skip button.
- * The narration is pre-recorded (public/voice/story_N.mp3, made once with a Miku voice model), so it needs
+ * The narration is pre-recorded (public/voice/story_N.m4a, made once with a Miku voice model), so it needs
  * no network or API at play time. It opens on a title card: browsers only play sound after the player has
  * clicked something, so "Begin" is that click and the narration starts with chapter 1.
  */
@@ -46,7 +46,7 @@ export function StoryIntro() {
   useEffect(() => {
     if (step < 0 || !narrate) return
     stopClip()
-    clip = new Audio(`/voice/story_${step + 1}.mp3`)
+    clip = new Audio(`/voice/story_${step + 1}.m4a`)
     clip.play().catch(() => {}) // a missing file or a blocked autoplay just means no narration
     return stopClip
   }, [step, narrate])
@@ -92,21 +92,24 @@ export function StoryIntro() {
       className="fixed inset-0 z-50 flex items-center justify-center bg-void/90 p-6 backdrop-blur-md"
     >
       <div className="panel relative w-full max-w-2xl border-ice/60 p-6 shadow-[0_0_50px_rgba(155,231,255,0.25)]">
-        <button
-          onClick={toggleNarration}
-          aria-pressed={narrate}
-          aria-label={narrate ? 'Narration on. Turn it off' : 'Narration off. Turn it on'}
-          title={narrate ? 'Narration on' : 'Narration off'}
-          className="absolute left-4 top-4 rounded-lg border border-line bg-void/70 px-2.5 py-1 text-[12px] font-bold text-frost/80 hover:border-ice"
-        >
-          {narrate ? '🔊 Narration on' : '🔇 Narration off'}
-        </button>
-        <button
-          onClick={skip}
-          className="absolute right-4 top-4 rounded-lg border border-line bg-void/70 px-3 py-1 text-[12px] font-bold uppercase tracking-wider text-frost/80 hover:border-ice hover:text-frost"
-        >
-          Skip ⏭
-        </button>
+        {/* top right: narration on/off next to Skip */}
+        <div className="absolute right-4 top-4 flex gap-2">
+          <button
+            onClick={toggleNarration}
+            aria-pressed={narrate}
+            aria-label={narrate ? 'Narration on. Turn it off' : 'Narration off. Turn it on'}
+            title={narrate ? 'Narration on' : 'Narration off'}
+            className="rounded-lg border border-line bg-void/70 px-2.5 py-1 text-[12px] font-bold text-frost/80 hover:border-ice"
+          >
+            {narrate ? '🔊 Narration on' : '🔇 Narration off'}
+          </button>
+          <button
+            onClick={skip}
+            className="rounded-lg border border-line bg-void/70 px-3 py-1 text-[12px] font-bold uppercase tracking-wider text-frost/80 hover:border-ice hover:text-frost"
+          >
+            Skip ⏭
+          </button>
+        </div>
 
         {step < 0 ? (
           <div className="flex flex-col items-center gap-4 py-4 text-center">

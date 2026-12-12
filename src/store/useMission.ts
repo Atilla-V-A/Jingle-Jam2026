@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { afterActionText, introText } from '../nova/advisor'
+import { afterActionText, introText, nextStop, rulesText } from '../nova/advisor'
 import { askNova } from '../nova/chat'
 import {
   applyAction,
@@ -9,6 +9,7 @@ import {
   formatUtc,
   getAction,
   getBot,
+  jobsDone,
   roomName,
   simTime,
   validateAction,
@@ -41,9 +42,14 @@ interface MissionStore {
   novaThinking: boolean
   skipMinigames: boolean
   storySeen: boolean
+  /** the cockpit tour (what each screen means) was shown or skipped this game */
+  tourSeen: boolean
+  /** every job is done and ELF-1 has been to the observation deck since: now the console (separation) is next */
+  deckAfterJobs: boolean
   setRoom: (room: string) => void
   setSkipMinigames: (v: boolean) => void
   dismissStory: () => void
+  dismissTour: () => void
   run: (botId: string, actionId: string) => Validation
   /** Move ELF-1 to a room (shortest corridor route). Costs sim minutes and O₂. */
   travel: (roomId: string) => Validation
@@ -58,7 +64,11 @@ let seq = 0
 const nextId = () => ++seq
 
 function freshMessages(s: SimState): ChatMessage[] {
-  return [{ id: nextId(), from: 'nova', text: introText(s), gotoRoom: 'launch', source: 'rules' }]
+  // rules first (what moving costs), and only then the way to the console
+  return [
+    { id: nextId(), from: 'nova', text: rulesText(s), source: 'rules' },
+    { id: nextId(), from: 'nova', text: introText(s), gotoRoom: 'launch', source: 'rules' },
+  ]
 }
 
 export const useMission = create<MissionStore>((set, get) => {
@@ -73,10 +83,13 @@ export const useMission = create<MissionStore>((set, get) => {
     novaThinking: false,
     skipMinigames: false,
     storySeen: false,
+    tourSeen: false,
+    deckAfterJobs: false,
 
-    setRoom: (room) => set({ room }),
+    setRoom: (room) => set((st) => ({ room, deckAfterJobs: st.deckAfterJobs || (room === 'observe' && jobsDone(st.state)) })),
     setSkipMinigames: (skipMinigames) => set({ skipMinigames }),
     dismissStory: () => set({ storySeen: true }),
+    dismissTour: () => set({ tourSeen: true }),
 
     run: (botId, actionId) => {
       const { state } = get()
@@ -145,6 +158,8 @@ export const useMission = create<MissionStore>((set, get) => {
         log: [{ id: nextId(), time: formatUtc(simTime(s)), kind: 'info', text: 'Simulation reset.' }],
         messages: freshMessages(s),
         storySeen: false,
+        tourSeen: false,
+        deckAfterJobs: false,
       })
     },
 
@@ -180,3 +195,9 @@ export const useMission = create<MissionStore>((set, get) => {
     },
   }
 })
+
+/**
+ * Where the next step happens, for the red arrows: a location id, or 'observe' (the deck) once every job is done
+ * and ELF-1 has not been to the deck yet. After the deck, the cockpit console (separation) is next.
+ */
+export const useNextStop = () => useMission((st) => (jobsDone(st.state) && !st.state.mission.departed && !st.deckAfterJobs ? 'observe' : nextStop(st.state)))

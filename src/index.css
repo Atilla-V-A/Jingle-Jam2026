@@ -318,3 +318,41 @@ body {
 }
 .console-key:hover { box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45), 0 6px 0 #3d0a12, 0 8px 16px rgba(0, 0, 0, 0.75), 0 0 24px rgba(255, 215, 106, 0.8); }
 .console-key:active, .console-key-on { transform: translateY(2px); box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5), 0 1px 0 #3d0a12, 0 0 16px rgba(255, 215, 106, 0.7); }
+
+/* the key of the room where the next step happens */
+.next-ring {
+  border: 2px solid #ffd76a;
+  animation: next-ring 1.2s ease-in-out infinite;
+}
+@keyframes next-ring {
+  0%, 100% { box-shadow: 0 0 6px 1px rgba(255, 215, 106, 0.55); opacity: 0.75; }
+  50% { box-shadow: 0 0 22px 6px rgba(255, 215, 106, 0.95); opacity: 1; }
+}
+.next-arrow {
+  filter: drop-shadow(0 0 8px rgba(255, 59, 79, 0.9)) drop-shadow(0 2px 2px rgba(0, 0, 0, 0.6));
+  animation: next-arrow 0.9s ease-in-out infinite;
+}
+.next-arrow-gold {
+  filter: drop-shadow(0 0 6px rgba(255, 215, 106, 0.9)) drop-shadow(0 2px 2px rgba(0, 0, 0, 0.6));
+}
+@keyframes next-arrow {
+  0%, 100% { transform: translateY(-8px); }
+  50% { transform: translateY(0); }
+}
+/* cockpit tour spotlight: the dim around it is one huge shadow */
+.tour-spot {
+  border: 2px solid #ffd76a;
+  box-shadow: 0 0 0 4000px rgba(2, 6, 16, 0.72), 0 0 24px 4px rgba(255, 215, 106, 0.8);
+}
+
+/* the button to press now (Miku's newest "go to", her pick in What's next) */
+.go-glow {
+  animation: go-glow 1.3s ease-in-out infinite;
+}
+@keyframes go-glow {
+  0%, 100% { box-shadow: 0 0 4px 0 rgba(255, 215, 106, 0.5); }
+  50% { box-shadow: 0 0 16px 4px rgba(255, 215, 106, 0.95); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .next-ring, .next-arrow, .go-glow { animation: none; }
+}

@@ -2,14 +2,17 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { useState } from 'react'
 import { goTo, showToast, viewForLocation } from '../nav'
 import { BOT_STYLE, NOVA_STYLE, roomById, STATUS_STYLE } from '../rooms'
-import { DATA, getAction, getModule, getPartName, shortestPath, validateAction } from '../sim/engine'
+import { DATA, getAction, getModule, getPartName, travelMinutes, validateAction } from '../sim/engine'
+import { recommend } from '../nova/advisor'
+import { NextArrow, NextMark } from './NextMark'
 import { pickBot } from '../sim/planner'
-import { useMission } from '../store/useMission'
+import { useMission, useNextStop } from '../store/useMission'
 import { TaskLogo } from './TaskLogos'
 
 /**
  * A task as a small key sitting on the room object it belongs to (Among Us style).
- * Unfinished tasks wear a yellow "!"; press to walk up and play. Hover/focus shows the details and other bots.
+ * Unfinished tasks wear a yellow "!"; the task Miku says to do next, when it is in this room, wears a red one.
+ * Press to walk up and play. Hover/focus shows the details and other bots.
  */
 export function Hotspot({ actionId, x, y, onStart }: { actionId: string; x: number; y: number; onStart: (botId: string, actionId: string) => void }) {
   const s = useMission((st) => st.state)
@@ -20,6 +23,8 @@ export function Hotspot({ actionId, x, y, onStart }: { actionId: string; x: numb
   const best = pickBot(s, a.id)
   const v = validateAction(s, best, a.id)
   const ready = !done && !excluded && v.ok
+  const rec = recommend(s)
+  const isNext = ready && rec?.kind === 'task' && rec.actionId === a.id
   const tipLeft = x > 800
 
   const start = (botId: string) => {
@@ -47,15 +52,17 @@ export function Hotspot({ actionId, x, y, onStart }: { actionId: string; x: numb
           onBlur={() => setOpen(false)}
           whileHover={{ scale: 1.08 }}
           whileTap={{ scale: 0.92, y: 3 }}
-          aria-label={`${a.name}${done ? ', done' : excluded ? ', not needed' : ready ? ', ready, press to start' : ', locked'}`}
+          aria-label={`${a.name}${done ? ', done' : excluded ? ', not needed' : isNext ? ', next task, press to start' : ready ? ', ready, press to start' : ', locked'}`}
           className={`hotspot relative grid h-16 w-16 place-items-center rounded-full text-[28px] ${done ? 'hotspot-done' : excluded ? 'opacity-40 grayscale' : !ready ? 'opacity-85 saturate-50' : ''}`}
         >
           <TaskLogo id={a.id} size={58} />
-          {!done && !excluded && (
+          {/* the next task gets the red arrow; other tasks you can do now keep a quiet gold "!" */}
+          {isNext && <NextArrow size={42} gap={4} />}
+          {!done && !excluded && !isNext && ready && (
             <motion.span
               aria-hidden
-              className={`absolute -right-1.5 -top-1.5 grid h-7 w-7 place-items-center rounded-full border-2 border-[#3b2a00] bg-gold text-[17px] font-black text-[#3b2a00] shadow-[0_0_12px_rgba(255,215,106,0.8)]`}
-              animate={ready ? { y: [0, -4, 0] } : {}}
+              className="absolute -right-1.5 -top-1.5 grid h-7 w-7 place-items-center rounded-full border-2 border-[#3b2a00] bg-gold text-[17px] font-black text-[#3b2a00] shadow-[0_0_12px_rgba(255,215,106,0.8)]"
+              animate={{ y: [0, -4, 0] }}
               transition={{ duration: 0.9, repeat: Infinity }}
             >
               !
@@ -136,6 +143,7 @@ export function Hotspot({ actionId, x, y, onStart }: { actionId: string; x: numb
 export function RoomKeys({ current }: { current: string }) {
   const s = useMission((st) => st.state)
   const views = [...s.station_map.rooms.map((r) => viewForLocation(r.id)), 'observe']
+  const next = useNextStop()
   return (
     <nav aria-label="Rooms" className="device absolute bottom-6 left-6 flex gap-1.5 rounded-2xl p-2 pt-5">
       <span className="absolute left-3 top-1 text-[10px] font-bold tracking-[0.3em] text-frost/60">CORRIDOR</span>
@@ -143,14 +151,15 @@ export function RoomKeys({ current }: { current: string }) {
         const r = roomById(id)!
         const m = getModule(s, id)
         const here = id === current
-        const cost = shortestPath(s, s.location, r.location)?.minutes ?? 0
+        const cost = id === 'observe' ? 0 : (travelMinutes(s, r.location) ?? 0)
         const label = id === 'hab' ? 'Cockpit' : id === 'observe' ? 'Deck' : r.label.split(' ')[0]
+        const isNext = !here && (id === 'observe' ? next === 'observe' : r.location === next)
         return (
           <button
             key={id}
             onClick={() => !here && goTo(id)}
             aria-current={here ? 'page' : undefined}
-            aria-label={here ? `${r.label}, you are here` : `Go to ${r.label}, ${cost} minutes`}
+            aria-label={here ? `${r.label}, you are here` : `Go to ${r.label}, ${cost} minutes${isNext ? ', next step is there' : ''}`}
             className={`dash-key relative flex h-[58px] w-[68px] flex-col items-center justify-center rounded-md text-[11px] font-bold leading-none ${
               here ? 'dash-key-active text-gold' : 'text-frost/85 hover:text-frost'
             }`}
@@ -159,6 +168,7 @@ export function RoomKeys({ current }: { current: string }) {
             <span className="mt-1 font-mono text-[12px] font-extrabold tracking-wide">{label}</span>
             {!here && cost > 0 && <span className="num absolute bottom-0.5 right-1 text-[9px] font-normal text-frost/55">{cost}′</span>}
             <span className={`absolute right-1 top-1 h-1.5 w-1.5 rounded-full ${m ? STATUS_STYLE[m.status].dot : 'bg-white/25'}`} aria-hidden />
+            {isNext && <NextMark />}
           </button>
         )
       })}

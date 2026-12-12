@@ -61,6 +61,9 @@ describe('render smoke (client)', () => {
     })
     act(() => { useMission.getState().depart(); useMission.getState().setRoom('launch') })
     await act(() => new Promise((r) => setTimeout(r, 600)))
+    // the rocket flies home first; skip the trip to reach the celebration
+    act(() => (container.querySelector('[aria-label="Skip the trip home"]') as HTMLButtonElement).click())
+    await act(() => new Promise((r) => setTimeout(r, 600)))
     expect(text()).toContain('Merry Christmas')
     expect(text()).toContain('supermarket sale')
   })

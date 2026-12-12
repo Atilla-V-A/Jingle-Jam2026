@@ -7,7 +7,8 @@ import { WhatsNext } from '../nova/WhatsNext'
 import { novaMood } from '../nova/mood'
 import { sfx } from '../sound'
 import { useMission } from '../store/useMission'
-import { advice, afterTask, CREW, crewById, howAreYou } from './crew'
+import { NextArrow } from '../station/NextMark'
+import { advice, afterTask, CREW, crewById, crewInRoom, howAreYou, statusLine } from './crew'
 import { Portrait, type Mood } from './Portrait'
 
 /** Crew UI state: a short pop-up line, and the open conversation. */
@@ -39,12 +40,15 @@ function pop(id: string, text: string) {
 const IDLE_MS = 70_000
 
 /**
- * The three crew members: heads peeking up from the bottom edge, a pop-up line of encouragement now and
- * then (after each finished task, and when it has been quiet for a while), and a conversation with
- * ready-made choices when you click one of them.
+ * The three crew members: heads peeking up from the bottom edge, and a conversation with ready-made choices
+ * when you click one of them. Each one speaks up on their own only on their own screen (Goku in the power
+ * room, Frieren in life support, Saitama in navigation): a line about their own system the moment you come in, a line after a job done
+ * there, and some encouragement when it has been quiet.
  */
 export function CrewLayer() {
   const s = useMission((st) => st.state)
+  const room = useMission((st) => st.room)
+  const here = crewInRoom(room)
   const playing = useNav((n) => n.screenGame)
   const door = useNav((n) => n.door)
   const { popup, talk, next } = useCrew()
@@ -53,12 +57,30 @@ export function CrewLayer() {
   const lastDone = useRef(doneCount)
   const busy = playing || !!door || !!talk || next || s.mission.departed
 
-  // after a task: one line from someone (after the win stamp and the look at Earth)
+  // a new screen: the old screen's line goes; the crew member standing here says hello
+  useEffect(() => {
+    clearTimeout(popTimer)
+    useCrew.setState({ popup: null })
+    if (!here) return
+    const t = setTimeout(() => {
+      if (useCrew.getState().talk || useCrew.getState().next) return
+      // the hello is about their own system, as it is right now
+      const st = useMission.getState().state
+      const c = crewById(here)!
+      const pool = novaMood(st) === 'tense' ? c.tense : c.calm
+      pop(c.id, statusLine(st, c.id) ?? pool[Math.floor(Math.random() * pool.length)])
+    }, 300)
+    return () => clearTimeout(t)
+  }, [here])
+
+  // after a task done on a crew member's screen: their line (after the win stamp and the look at Earth)
   useEffect(() => {
     if (doneCount > lastDone.current) {
       const id = s.completed_action_ids[s.completed_action_ids.length - 1]
       const t = setTimeout(() => {
-        const l = afterTask(useMission.getState().state, id)
+        const who = crewInRoom(useMission.getState().room)
+        if (!who) return
+        const l = afterTask(useMission.getState().state, id, who)
         pop(l.id, l.text)
       }, 4800)
       lastDone.current = doneCount
@@ -73,15 +95,15 @@ export function CrewLayer() {
     const t = setTimeout(
       () => {
         setTick((n) => n + 1)
-        if (busy || useCrew.getState().popup) return
-        const c = CREW[Math.floor(Math.random() * CREW.length)]
+        if (busy || !here || useCrew.getState().popup) return
+        const c = crewById(here)!
         const pool = tense ? c.tense : c.calm
         pop(c.id, pool[Math.floor(Math.random() * pool.length)])
       },
       tick === 0 ? 12_000 : IDLE_MS,
     )
     return () => clearTimeout(t)
-  }, [tick, busy, tense])
+  }, [tick, busy, tense, here])
 
   if (s.mission.departed) return null
   const trayMood: Mood = tense ? 'worried' : 'happy'
@@ -101,11 +123,13 @@ export function CrewLayer() {
             <motion.button
               onClick={() => useCrew.setState({ next: true, popup: null })}
               whileHover={{ y: -4 }}
-              className="mb-2 mr-2 flex items-center gap-2 rounded-full border-2 border-ice/70 bg-void/85 py-1 pl-1 pr-4 text-[15px] font-bold text-ice shadow-[0_0_18px_rgba(155,231,255,0.45)]"
+              className="relative mb-2 mr-2 flex items-center gap-2 rounded-full border-2 border-ice/70 bg-void/85 py-1 pl-1 pr-4 text-[15px] font-bold text-ice shadow-[0_0_18px_rgba(155,231,255,0.45)]"
               aria-label="What's next? Ask Miku for options"
             >
               <NovaAvatar size={36} />
               What's next?
+              {/* always there: a reminder that Miku can be asked any time */}
+              <NextArrow size={16} gap={2} gold />
             </motion.button>
             {CREW.map((c) => (
               <motion.button
@@ -128,7 +152,8 @@ export function CrewLayer() {
 
       {/* pop-up line */}
       <AnimatePresence>
-        {popup && !busy && (
+        {/* a crew member standing in this room speaks from a bubble by their head (RoomPage), not down here */}
+        {popup && !busy && popup.id !== here && (
           <motion.button
             key={popup.key}
             onClick={() => useCrew.setState({ talk: popup.id, popup: null })}

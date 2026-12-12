@@ -1,13 +1,16 @@
 import { motion } from 'framer-motion'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Cockpit } from './cockpit/Cockpit'
 import { Celebration } from './components/Celebration'
 import { StoryIntro } from './components/StoryIntro'
 import { EarthReveal } from './components/EarthProgress'
+import { GameOver } from './components/GameOver'
 import { MinigameModal } from './minigames/MinigameModal'
 import { CrewLayer } from './crew/CrewLayer'
 import { pickBot } from './sim/planner'
-import { useNav, viewForLocation } from './nav'
+import { goTo, useNav, viewForLocation } from './nav'
+import { jobsDone } from './sim/engine'
+import { bestPlan } from './nova/advisor'
 import { roomById } from './rooms'
 import { DoorTransition, Toast } from './station/DoorTransition'
 import { RoomPage } from './station/RoomPage'
@@ -21,18 +24,60 @@ function useFollowLocation() {
   const door = useNav((n) => n.door)
   useEffect(() => {
     if (door) return
-    if (roomById(room)?.location !== location) setRoom(viewForLocation(location))
+    // the deck is a free visit from anywhere (see goTo), so it does not follow ELF-1
+    if (room !== 'observe' && roomById(room)?.location !== location) setRoom(viewForLocation(location))
   }, [location, room, door, setRoom])
+}
+
+/**
+ * Every job done: after the last win (and the look at Earth), the deck comes first, before the console:
+ * the red arrows point at it, and the game takes you there.
+ * The trip is free by then (see travelMinutes). The cockpit, for separation, is one door away.
+ */
+function useAutoDeck() {
+  const done = useMission((st) => jobsDone(st.state) && !st.state.mission.departed)
+  const was = useRef(done)
+  useEffect(() => {
+    const fresh = done && !was.current
+    was.current = done
+    if (!fresh) return
+    const t = setTimeout(() => {
+      const m = useMission.getState()
+      if (m.room === 'observe' || m.state.mission.departed || m.deckAfterJobs) return
+      m.novaSay(
+        "That's every job done! Before we separate, come to the observation deck: the trip is free now. Take one last look outside, then the console next door is all that's left.",
+        'launch',
+      )
+      goTo('observe')
+    }, 4600)
+    return () => clearTimeout(t)
+  }, [done])
 }
 
 /** Deep link for demos: ?room=power moves ELF-1 there at start (the trip costs sim time); ?room=launch opens the console. */
 function useDeepLink() {
+  // Dev only: ?win=1 plays the best route and separates, to preview the ending. It waits for one click first, because
+  // browsers only allow the finale's sound after the page was clicked; ?win=auto starts at once (silent, for screenshots); ?win=jobs does every job but does not separate.
+  useEffect(() => {
+    const win = import.meta.env.DEV ? new URLSearchParams(location.search).get('win') : null
+    if (win === null) return
+    const go = () => {
+      for (const st of bestPlan(useMission.getState().state).plan.steps) {
+        if ('travelTo' in st) useMission.getState().travel(st.travelTo)
+        else useMission.getState().run(st.botId, st.actionId)
+      }
+      if (win !== 'jobs') useMission.getState().depart()
+    }
+    if (win === 'auto' || win === 'jobs') return go()
+    window.addEventListener('pointerdown', go, { once: true })
+    return () => window.removeEventListener('pointerdown', go)
+  }, [])
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get('room')
     const meta = id ? roomById(id) : undefined
     if (!meta) return
     const m = useMission.getState()
-    if (meta.location !== m.state.location) m.travel(meta.location)
+    if (meta.id !== 'observe' && meta.location !== m.state.location) m.travel(meta.location)
     m.setRoom(meta.id)
   }, [])
 }
@@ -58,6 +103,7 @@ export default function App() {
   const gamePreview = useGamePreview()
   useDeepLink()
   useFollowLocation()
+  useAutoDeck()
   const room = useMission((st) => st.room)
   const departed = useMission((st) => st.state.mission.departed)
   const storySeen = useMission((st) => st.storySeen)
@@ -71,6 +117,7 @@ export default function App() {
       <DoorTransition />
       <CrewLayer />
       <EarthReveal />
+      <GameOver />
       {!storySeen && !deepLinked && <StoryIntro />}
       {gamePreview}
       <Toast />

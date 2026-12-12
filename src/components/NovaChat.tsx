@@ -98,7 +98,7 @@ export function NovaChat({
 
       <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto px-4 py-3" aria-live="polite">
         <AnimatePresence initial={false}>
-          {shown.map((m) => (
+          {shown.map((m, i) => (
             <motion.div
               key={m.id}
               initial={{ opacity: 0, y: 8 }}
@@ -120,7 +120,10 @@ export function NovaChat({
                         onNavigate?.()
                         goTo(m.gotoRoom!)
                       }}
-                      className="rounded-full border border-ice/50 px-2.5 py-0.5 text-xs text-ice hover:bg-ice/10"
+                      // the newest "go to" glows: it is the step Miku is pointing at right now
+                      className={`rounded-full border px-2.5 py-0.5 text-xs hover:bg-ice/10 ${
+                        shown.slice(i + 1).some((n) => n.gotoRoom) ? 'border-ice/50 text-ice' : 'go-glow border-gold font-bold text-gold'
+                      }`}
                     >
                       {roomById(m.gotoRoom)!.icon} go to {roomById(m.gotoRoom)!.label} →
                     </button>

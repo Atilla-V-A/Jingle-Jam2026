@@ -1,15 +1,5 @@
 import raw from '../space_station.json'
-import type {
-  ActionDelta,
-  Bot,
-  LaunchItem,
-  PlanStep,
-  RepairAction,
-  SimState,
-  StationData,
-  TravelDelta,
-  Validation,
-} from './types'
+import type { ActionDelta, Bot, LaunchItem, PlanStep, RepairAction, SimState, StationData, TravelDelta, Validation } from './types'
 
 export const DATA = raw as unknown as StationData
 
@@ -86,30 +76,47 @@ export function shortestPath(s: SimState, from: string, to: string): { path: str
   return { path, minutes: dist[to] }
 }
 
+/** Every job the departure needs is finished (required tasks done, required modules fixed). */
+export function jobsDone(s: SimState): boolean {
+  const req = s.launch_requirements
+  return req.required_completed_action_ids.every((id) => isDone(s, id)) && req.required_module_ids.every((id) => isNominal(s, id))
+}
+
+/**
+ * Corridor minutes for a trip. Game rule: once every job is done, the way back to the launch room
+ * (the cockpit, and the observation deck next to it) is free: no time, no oxygen.
+ */
+export function travelMinutes(s: SimState, to: string): number | null {
+  const route = shortestPath(s, s.location, to)
+  if (!route) return null
+  return jobsDone(s) && to === s.launch_requirements.launch_room ? 0 : route.minutes
+}
+
 export function validateTravel(s: SimState, to: string): Validation {
   const reasons: string[] = []
   const route = shortestPath(s, s.location, to)
   if (s.mission.departed) reasons.push('The capsule has already separated.')
   if (!route) reasons.push(`Unknown or unreachable room: "${to}".`)
   else if (to === s.location) reasons.push(`ELF-1 is already in ${roomName(s, to)}.`)
-  else if (s.mission.elapsed_min + route.minutes > s.mission.departure_deadline_min)
+  else if (s.mission.elapsed_min + travelMinutes(s, to)! > s.mission.departure_deadline_min)
     reasons.push(`The trip takes ${route.minutes} min and would pass the departure deadline.`)
   return { ok: reasons.length === 0, reasons }
 }
 
-/** Moves ELF-1 along the shortest route. Time passes and O₂ drains; nothing else is spent. */
+/** Moves ELF-1 along the shortest route. Time passes and O₂ drains (free once every job is done, see travelMinutes). */
 export function applyTravel(s: SimState, to: string): { state: SimState; delta: TravelDelta } {
   const v = validateTravel(s, to)
   if (!v.ok) throw new Error(v.reasons.join(' '))
   const route = shortestPath(s, s.location, to)!
+  const minutes = travelMinutes(s, to)!
   const next = structuredClone(s)
   const before = next.resources.oxygen_units
-  next.resources.oxygen_units = round1(Math.max(0, before - route.minutes * oxygenRate(next)))
-  next.mission.elapsed_min += route.minutes
+  next.resources.oxygen_units = round1(Math.max(0, before - minutes * oxygenRate(next)))
+  next.mission.elapsed_min += minutes
   next.location = to
   return {
     state: next,
-    delta: { from: s.location, to, path: route.path, minutes: route.minutes, oxygen: round1(before - next.resources.oxygen_units) },
+    delta: { from: s.location, to, path: route.path, minutes, oxygen: round1(before - next.resources.oxygen_units) },
   }
 }
 
@@ -130,9 +137,7 @@ export function validateAction(s: SimState, botId: string, actionId: string): Va
 
   if (s.location !== action.room_id) {
     const route = shortestPath(s, s.location, action.room_id)
-    reasons.push(
-      `ELF-1 is in ${roomName(s, s.location)}; this task is in ${roomName(s, action.room_id)}${route ? ` (${route.minutes} min away)` : ''}.`,
-    )
+    reasons.push(`ELF-1 is in ${roomName(s, s.location)}; this task is in ${roomName(s, action.room_id)}${route ? ` (${route.minutes} min away)` : ''}.`)
   }
 
   if (bot && action.required_skill && !bot.skills.includes(action.required_skill))
@@ -152,11 +157,9 @@ export function validateAction(s: SimState, botId: string, actionId: string): Va
     if (have < qty) reasons.push(`Out of stock: ${getPartName(s, partId)} (need ${qty}, have ${have}).`)
   }
 
-  if (bot && bot.battery_units < action.battery_cost)
-    reasons.push(`${bot.name} battery too low (need ${action.battery_cost}, have ${bot.battery_units}).`)
+  if (bot && bot.battery_units < action.battery_cost) reasons.push(`${bot.name} battery too low (need ${action.battery_cost}, have ${bot.battery_units}).`)
 
-  if (s.resources.energy_units < action.energy_cost)
-    reasons.push(`Not enough station energy (need ${action.energy_cost}, have ${s.resources.energy_units}).`)
+  if (s.resources.energy_units < action.energy_cost) reasons.push(`Not enough station energy (need ${action.energy_cost}, have ${s.resources.energy_units}).`)
 
   const end = s.mission.elapsed_min + action.duration_min
   if (end > s.mission.departure_deadline_min)
@@ -245,8 +248,18 @@ export function checkLaunch(s: SimState): { ready: boolean; items: LaunchItem[] 
     ok: unsafe.length === 0,
     detail: unsafe.length ? `${unsafe.length} not safe` : `${s.crew.length}/${s.crew.length} safe`,
   })
-  items.push({ id: 'energy', label: `Energy ≥ ${r.minimum_energy_at_departure}`, ok: r.energy_units >= r.minimum_energy_at_departure, detail: `${r.energy_units} units` })
-  items.push({ id: 'oxygen', label: `Oxygen ≥ ${r.minimum_oxygen_at_departure}`, ok: r.oxygen_units >= r.minimum_oxygen_at_departure, detail: `${r.oxygen_units} units` })
+  items.push({
+    id: 'energy',
+    label: `Energy ≥ ${r.minimum_energy_at_departure}`,
+    ok: r.energy_units >= r.minimum_energy_at_departure,
+    detail: `${r.energy_units} units`,
+  })
+  items.push({
+    id: 'oxygen',
+    label: `Oxygen ≥ ${r.minimum_oxygen_at_departure}`,
+    ok: r.oxygen_units >= r.minimum_oxygen_at_departure,
+    detail: `${r.oxygen_units} units`,
+  })
   items.push({
     id: 'location',
     label: `ELF-1 at the ${roomName(s, req.launch_room)} console`,

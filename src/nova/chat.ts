@@ -9,19 +9,25 @@ export interface NovaReply {
 }
 
 const has = (q: string, words: string[]) => words.some((w) => q.includes(w))
+const pick = (xs: string[]) => xs[Math.floor(Math.random() * xs.length)]
+
+/** When I can't answer (no matching rule and no free chat): park the question and bring us back to the mission. */
+export const NOT_NOW = [
+  "We can't focus on that right now. The crew needs us. Here's what matters:",
+  "Good question, but not for tonight. Let's stay on the mission:",
+  "I'll have to park that one; the clock is running. Back to work:",
+  "That isn't something I can help with right now. Let's keep everyone breathing first:",
+]
 
 /** Keyword intents. Returns null when no rule matches (then the LLM, if configured, answers). */
 export function ruleReply(s: SimState, input: string): NovaReply | null {
   const q = input.toLowerCase()
 
-  if (has(q, ['fast', 'eco', 'filter', 'compare']))
-    return { text: compareText(s), source: 'rules', gotoRoom: 'life' }
-  if (has(q, ['comms', 'family', 'message', 'signal']))
-    return { text: commsText(s), source: 'rules', gotoRoom: 'launch' }
+  if (has(q, ['fast', 'eco', 'filter', 'compare'])) return { text: compareText(s), source: 'rules', gotoRoom: 'life' }
+  if (has(q, ['comms', 'family', 'message', 'signal'])) return { text: commsText(s), source: 'rules', gotoRoom: 'launch' }
   if (has(q, ['next', 'what now', 'what should', 'suggest', 'recommend', 'where']))
     return { text: recommendText(s), source: 'rules', gotoRoom: viewFor(recommendedRoom(s)) }
-  if (has(q, ['status', 'report', 'summary', 'how are we']))
-    return { text: statusText(s), source: 'rules' }
+  if (has(q, ['status', 'report', 'summary', 'how are we'])) return { text: statusText(s), source: 'rules' }
   if (has(q, ['oxygen', 'o2', 'o₂', 'air', 'co2', 'co₂'])) {
     const r = s.resources
     return {
@@ -39,10 +45,18 @@ export function ruleReply(s: SimState, input: string): NovaReply | null {
   if (has(q, ['bot', 'battery', 'spark', 'patch', 'scout']))
     return {
       source: 'rules',
-      text: s.bots.map((b) => `• ${b.name}: ${b.battery_units} battery, skills: ${b.skills.join(', ')}`).join('\n') + '\nNo recharging: each task drains the bot you pick.',
+      text:
+        s.bots.map((b) => `• ${b.name}: ${b.battery_units} battery, skills: ${b.skills.join(', ')}`).join('\n') +
+        '\nNo recharging: each task drains the bot you pick.',
     }
   if (has(q, ['launch', 'separat', 'depart', 'home', 'ready']))
-    return { source: 'rules', gotoRoom: 'launch', text: checkLaunch(s).items.map((i) => `${i.ok ? '✅' : '❌'} ${i.label} — ${i.detail}`).join('\n') }
+    return {
+      source: 'rules',
+      gotoRoom: 'launch',
+      text: checkLaunch(s)
+        .items.map((i) => `${i.ok ? '✅' : '❌'} ${i.label} — ${i.detail}`)
+        .join('\n'),
+    }
   if (has(q, ['time', 'minute', 'clock', 'deadline']))
     return {
       source: 'rules',
@@ -74,12 +88,27 @@ export function stateSummary(s: SimState): string {
     bots: s.bots.map(({ name, battery_units, skills }) => ({ name, battery_units, skills })),
     inventory: s.inventory.map(({ id, quantity }) => ({ id, quantity })),
     modules: s.modules.map(({ id, name, status, health_percent, reading, nominal_reading, unit }) => ({
-      id, name, status, health_percent, reading, nominal_reading, unit,
+      id,
+      name,
+      status,
+      health_percent,
+      reading,
+      nominal_reading,
+      unit,
     })),
     completed: s.completed_action_ids,
     actions: s.repair_actions.map((a) => ({
-      id: a.id, name: a.name, room: a.room_id, optional: !!a.optional, skill: a.required_skill, min: a.duration_min, energy: a.energy_cost,
-      battery: a.battery_cost, parts: a.parts_required, depends_on: a.depends_on, exclusive_with: a.exclusive_with,
+      id: a.id,
+      name: a.name,
+      room: a.room_id,
+      optional: !!a.optional,
+      skill: a.required_skill,
+      min: a.duration_min,
+      energy: a.energy_cost,
+      battery: a.battery_cost,
+      parts: a.parts_required,
+      depends_on: a.depends_on,
+      exclusive_with: a.exclusive_with,
     })),
     logs: s.event_logs.map(({ module_id, severity, message }) => ({ module_id, severity, message })),
     recommendation: recommend(s),
@@ -106,8 +135,8 @@ export async function askNova(s: SimState, input: string, history: { role: 'user
     return { text: data.text, source: 'llm' }
   } catch {
     return {
-      source: 'offline',
-      text: `Main comms link is down, so free chat is offline. 📡 Answering from my local core:\n${recommendText(s)}`,
+      source: 'rules',
+      text: `${pick(NOT_NOW)}\n${recommendText(s)}`,
     }
   }
 }

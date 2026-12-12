@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { applyTravel, createInitialState, previewPlan } from '../sim/engine'
-import { afterTravelText, bestPlan, compareLife, introText, recommend, warnings } from './advisor'
+import { afterTravelText, bestPlan, compareLife, introText, nextStop, recommend, warnings } from './advisor'
 import { ruleReply } from './chat'
 
 describe('NOVA advisor', () => {
@@ -21,14 +21,14 @@ describe('NOVA advisor', () => {
       s = previewPlan(s, [r.kind === 'travel' ? { travelTo: r.to } : { botId: r.botId, actionId: r.actionId }]).final
     }
     expect(s.location).toBe('hab')
-    expect(s.mission.elapsed_min).toBe(310)
+    expect(s.mission.elapsed_min).toBe(280)
     expect(bestPlan(s).launchReady).toBe(true)
   })
 
   it('compareLife gives fast/eco numbers', () => {
     const c = compareLife(createInitialState())!
-    expect([c.fast.minutes, c.fast.energy, c.fast.oxygen]).toEqual([310, 40, 157.5])
-    expect([c.eco.minutes, c.eco.energy, c.eco.oxygen]).toEqual([335, 55, 107.5])
+    expect([c.fast.minutes, c.fast.energy, c.fast.oxygen]).toEqual([280, 40, 172.5])
+    expect([c.eco.minutes, c.eco.energy, c.eco.oxygen]).toEqual([305, 55, 122.5])
   })
 
   it('calls out a wasted trip', () => {
@@ -68,5 +68,34 @@ describe('chat intents', () => {
 
   it('unknown question falls through to the LLM', () => {
     expect(ruleReply(s, 'Write the astronauts a poem?')).toBeNull()
+  })
+})
+
+describe('unknown questions', () => {
+  it('parks the question and points back to the mission', async () => {
+    const { askNova, NOT_NOW } = await import('./chat')
+    const { createInitialState } = await import('../sim/engine')
+    const orig = globalThis.fetch
+    globalThis.fetch = (() => Promise.reject(new Error('no llm'))) as typeof fetch
+    try {
+      const r = await askNova(createInitialState(), 'what is the capital of peru?', [])
+      expect(NOT_NOW.some((l) => r.text.startsWith(l))).toBe(true)
+      expect(r.text).not.toContain('offline')
+    } finally {
+      globalThis.fetch = orig
+    }
+  })
+})
+
+describe('nextStop', () => {
+  it('marks the console first, then the room of the next job, then the cockpit for separation', async () => {
+    const { applyAction, applyTravel, depart } = await import('../sim/engine')
+    let s = createInitialState()
+    expect(nextStop(s)).toBe('hab')
+    s = applyAction(s, 'nova', 'diagnose').state
+    expect(nextStop(s)).toBe('power')
+    for (const st of bestPlan(s).plan.steps) s = 'travelTo' in st ? applyTravel(s, st.travelTo).state : applyAction(s, st.botId, st.actionId).state
+    expect(nextStop(s)).toBe('hab')
+    expect(nextStop(depart(s))).toBeUndefined()
   })
 })

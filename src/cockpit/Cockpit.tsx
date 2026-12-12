@@ -1,16 +1,18 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { LaunchView } from '../components/LaunchView'
 import { NovaAvatar, NovaChat } from '../components/NovaChat'
 import { goTo, useNav } from '../nav'
 import { bestPlan } from '../nova/advisor'
+import { NextMark } from '../station/NextMark'
+import { CockpitTour } from './CockpitTour'
 import { novaMood } from '../nova/mood'
 import { BOT_STYLE, ROOMS, roomById, STATUS_STYLE } from '../rooms'
-import { checkLaunch, DATA, getModule, minutesLeft, oxygenRate, shortestPath } from '../sim/engine'
+import { checkLaunch, DATA, getModule, minutesLeft, oxygenRate, travelMinutes } from '../sim/engine'
 import { useStageScale } from '../station/shared'
 import { EarthBackdrop } from '../components/EarthProgress'
 import { StationMap } from '../station/StationMap'
-import { useMission } from '../store/useMission'
+import { useMission, useNextStop } from '../store/useMission'
 import { RECTS, rectStyle, SCREENS, STAGE_H, STAGE_W, type Quad, type Rect } from './layout'
 import { expandQuad, quadMatrix } from './quad'
 
@@ -183,6 +185,7 @@ function ForecastScreen() {
 function DashNav({ ids, onConsole }: { ids: string[]; onConsole: () => void }) {
   const s = useMission((st) => st.state)
   const room = useMission((st) => st.room)
+  const next = useNextStop()
   return (
     <div className="dash-tray flex h-full gap-1 p-1">
       {ids.map((id) => {
@@ -192,13 +195,15 @@ function DashNav({ ids, onConsole }: { ids: string[]; onConsole: () => void }) {
         const console = id === 'launch'
         const ready = console && checkLaunch(s).ready && !s.mission.departed
         const active = room === id
-        const cost = shortestPath(s, s.location, r.location)?.minutes ?? 0
+        const cost = id === 'observe' ? 0 : (travelMinutes(s, r.location) ?? 0)
+        // the cockpit's own jobs are on the console key, so a room key only marks other rooms
+        const isNext = !console && (id === 'observe' ? next === 'observe' : r.location !== 'hab' && r.location === next)
         return (
           <button
             key={id}
             onClick={() => (console ? onConsole() : goTo(id))}
             aria-current={active ? 'page' : undefined}
-            aria-label={console ? 'Cockpit console' : `Go to ${r.label}, ${cost} minutes`}
+            aria-label={console ? 'Cockpit console' : `Go to ${r.label}, ${cost} minutes${isNext ? ', next step is there' : ''}`}
             title={console ? r.blurb : `${r.label} · ${cost} min corridor`}
             className={`dash-key relative flex flex-1 flex-col items-center justify-center rounded-[5px] text-[8.5px] font-bold uppercase leading-none tracking-wider transition ${
               active ? 'dash-key-active text-gold' : 'text-frost/70 hover:text-frost'
@@ -209,6 +214,7 @@ function DashNav({ ids, onConsole }: { ids: string[]; onConsole: () => void }) {
               {id === 'observe' ? 'Deck' : id === 'attitude' ? 'Nav' : r.label.split(' ')[0]}
             </span>
             <span className={`absolute right-1 top-1 h-1.5 w-1.5 rounded-full ${st ? st.dot : ready ? 'bg-gold' : 'bg-white/25'}`} aria-hidden />
+            {isNext && <NextMark small />}
           </button>
         )
       })}
@@ -296,7 +302,32 @@ export function Cockpit() {
   const [introDone, setIntroDone] = useState(() => chatAtLoad || new URLSearchParams(location.search).has('room'))
 
   const consoleOpen = room === 'launch'
+  // the next step is a console job (or separation): the console key gets the mark
+  const nextHere = useNextStop() === 'hab'
   const windowBusy = chatOpen || consoleOpen
+  // The tour runs once per game, the first time Miku's chat is closed (after her rules). Dev: ?tour=1 opens it.
+  const tourSeen = useMission((st) => st.tourSeen)
+  const dismissTour = useMission((st) => st.dismissTour)
+  const [chatClosedOnce, setChatClosedOnce] = useState(() => import.meta.env.DEV && new URLSearchParams(location.search).has('tour'))
+  const wasOpen = useRef(chatOpen)
+  useEffect(() => {
+    if (wasOpen.current && !chatOpen) setChatClosedOnce(true)
+    wasOpen.current = chatOpen
+  }, [chatOpen])
+  // The tour comes before any job: if the console was opened first (Miku's "go to Console"), it waits for the tour.
+  const touring = !tourSeen && chatClosedOnce && !chatOpen
+  const [afterTour, setAfterTour] = useState<string | null>(null)
+  useEffect(() => {
+    if (touring && consoleOpen) {
+      setAfterTour('launch')
+      setRoom('hab')
+    }
+  }, [touring, consoleOpen, setRoom])
+  const endTour = () => {
+    dismissTour()
+    if (afterTour) setRoom(afterTour)
+    setAfterTour(null)
+  }
   const unread = chatOpen ? 0 : novaCount - seen
 
   const toggleChat = () => {
@@ -423,14 +454,16 @@ export function Cockpit() {
               onClick={toggleConsole}
               aria-pressed={consoleOpen}
               aria-label="Cockpit console: console tasks and separation"
-              className={`console-key flex h-full w-full flex-col items-center justify-center rounded-xl border-2 border-gold text-[11px] font-black uppercase tracking-[0.18em] ${consoleOpen ? 'console-key-on' : ''} ${
+              className={`console-key relative flex h-full w-full flex-col items-center justify-center rounded-xl border-2 border-gold text-[11px] font-black uppercase tracking-[0.18em] ${consoleOpen ? 'console-key-on' : ''} ${
                 checkLaunch(useMission.getState().state).ready ? 'animate-pulse' : ''
               }`}
             >
               <span className="text-[18px] leading-none">🎄</span>
               Console
+              {!consoleOpen && nextHere && <NextMark />}
             </button>
           </At>
+          {touring && !consoleOpen && <CockpitTour onClose={endTour} />}
           {!introDone && !chatOpen && !consoleOpen && <div className="absolute inset-0 z-[9] bg-void/55 backdrop-blur-[1px]" aria-hidden />}
           <At r={RECTS.holo} className="pointer-events-none z-10">
             <NovaHologram open={chatOpen} unread={unread} onToggle={toggleChat} compact={windowBusy} />

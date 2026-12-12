@@ -1,6 +1,6 @@
 import { goTo, viewForLocation } from '../nav'
 import { recommendedRoom } from '../nova/advisor'
-import { getModule, isNominal, shortestPath } from '../sim/engine'
+import { getModule, isNominal, travelMinutes } from '../sim/engine'
 import { useMission } from '../store/useMission'
 
 /** Node positions in the 220×120 map. Must cover every room in station_map. */
@@ -25,7 +25,7 @@ export function StationMap({ big = false }: { big?: boolean }) {
       {s.station_map.rooms.map((r) => {
         const [x, y] = POS[r.id] ?? [0, 0]
         const here = r.id === s.location
-        const cost = shortestPath(s, s.location, r.id)?.minutes ?? 0
+        const cost = travelMinutes(s, r.id) ?? 0
         const m = getModule(s, r.id)
         const ring = m ? STATUS_COLOR[m.status] : '#9be7ff'
         const go = () => !here && goTo(viewForLocation(r.id))

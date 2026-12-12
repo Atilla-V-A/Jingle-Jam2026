@@ -5,13 +5,41 @@ import { useMission } from '../store/useMission'
 import { Status, useFx } from './kit'
 
 const ALARMS = ['power', 'life', 'attitude', 'dock'] as const
-/** What each system needs fixed first (stage 2: build the repair chain). */
-const NEEDS: Record<string, string[]> = {
-  power: [],
-  life: ['power'],
-  attitude: ['power'],
-  dock: ['attitude'],
-}
+
+/**
+ * Four questions, one per alarm, in repair order. Each has exactly one right card, so no step is guesswork;
+ * a wrong tap shakes the card and explains why it is not that one yet.
+ */
+const QUESTIONS: { answer: (typeof ALARMS)[number]; ask: string; why: Record<string, string> }[] = [
+  {
+    answer: 'power',
+    ask: 'Four alarms at once. Three of them cannot be repaired without electricity. Which one is the root cause?',
+    why: {
+      life: 'Life support runs on electricity: it cannot be fixed while the power bus is down.',
+      attitude: 'The thrusters need power to fire. Look further upstream.',
+      dock: 'The clamp motor needs power too. Something broke before it.',
+    },
+  },
+  {
+    answer: 'life',
+    ask: 'Power is back. Oxygen is draining twice as fast while one system is broken. Which do we fix next?',
+    why: {
+      attitude: 'Navigation can wait a little; the crew cannot stop breathing. Every minute it stays broken costs double O₂.',
+      dock: 'The clamp is the last step. Right now, air comes first.',
+    },
+  },
+  {
+    answer: 'attitude',
+    ask: 'The crew can breathe. Which system must hold the station steady before the capsule may let go?',
+    why: { dock: 'Releasing the clamp while the station tumbles would throw the capsule off course. Steady it first.' },
+  },
+  {
+    answer: 'dock',
+    ask: 'Station steady. One alarm left: which one frees the capsule for the trip home?',
+    why: {},
+  },
+]
+
 const ICON: Record<string, string> = {
   power: '⚡',
   life: '🫧',
@@ -19,45 +47,30 @@ const ICON: Record<string, string> = {
   dock: '🔒',
 }
 
-/**
- * Diagnose, two stages. 1: four alarm panels flash at once; pick the root cause (power).
- * 2: tap the remaining systems in an order that respects their dependencies (dock needs attitude first).
- */
+/** Diagnose: four alarm cards and four questions; tap the card each question asks for. */
 export function AlarmMatch({ onDone }: { onDone: () => void }) {
   const s = useMission((st) => st.state)
   const fx = useFx()
   const [wrong, setWrong] = useState<string | null>(null)
   const [chain, setChain] = useState<string[]>([])
   const [hint, setHint] = useState('')
-  const found = chain.length > 0
-  const done = chain.length === ALARMS.length
+  const step = chain.length
+  const done = step === QUESTIONS.length
+  const q = QUESTIONS[Math.min(step, QUESTIONS.length - 1)]
 
   const pick = (id: string) => {
     if (done || chain.includes(id)) return
-    if (!found) {
-      if (id === 'power') {
-        setChain(['power'])
-        sfx.ok()
-        setHint('')
-      } else {
-        setWrong(id)
-        fx.fail()
-        setHint('That one needs electricity to be repaired. Look further upstream.')
-      }
-      return
-    }
-    const missing = NEEDS[id].filter((d) => !chain.includes(d))
-    if (missing.length) {
+    if (id !== q.answer) {
       setWrong(id)
       fx.fail()
-      setHint(`${s.modules.find((m) => m.id === id)!.name} can't be fixed before ${missing.map((d) => s.modules.find((m) => m.id === d)!.name).join(', ')}.`)
+      setHint(q.why[id] ?? 'Not that one yet.')
       return
     }
     const next = [...chain, id]
     setChain(next)
     setHint('')
     sfx.ok()
-    if (next.length === ALARMS.length) {
+    if (next.length === QUESTIONS.length) {
       fx.win()
       setTimeout(onDone, 1200)
     }
@@ -66,15 +79,10 @@ export function AlarmMatch({ onDone }: { onDone: () => void }) {
   return (
     <div>
       <p className="mb-3 text-sm text-frost/80">
-        {!found ? (
-          <>
-            <b>Step 1/2:</b> four alarms at once. Three of them can't be fixed until one other system works again. <b>Which is the root cause?</b>
-          </>
-        ) : (
-          <>
-            <b>Step 2/2:</b> build the repair chain. Tap the other systems <b>in an order that works</b>: nothing before what it depends on.
-          </>
-        )}
+        <b>
+          Question {Math.min(step + 1, QUESTIONS.length)}/{QUESTIONS.length}:
+        </b>{' '}
+        {done ? 'all four answered.' : q.ask}
       </p>
       <div className="grid grid-cols-2 gap-3">
         {ALARMS.map((id, i) => {
@@ -133,11 +141,13 @@ export function AlarmMatch({ onDone }: { onDone: () => void }) {
       </div>
       <Status>
         {done ? (
-          <span className="text-pine">✓ Repair chain confirmed: power first, the clamp last.</span>
+          <span className="text-pine">✓ Repair chain confirmed: power, life support, attitude, then the clamp.</span>
         ) : hint ? (
           <span className="text-amber">{hint}</span>
-        ) : found ? (
-          <span className="text-ice">✓ Power is the root cause. Now the order…</span>
+        ) : step > 0 ? (
+          <span className="text-ice">
+            ✓ {s.modules.find((m) => m.id === chain[step - 1])!.name} is step {step}. Next question…
+          </span>
         ) : null}
       </Status>
     </div>

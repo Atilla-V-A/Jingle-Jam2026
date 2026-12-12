@@ -25,6 +25,24 @@ describe('goTo', () => {
     expect(useNav.getState().door).toBeNull()
   })
 
+  it('visits the observation deck from anywhere for free; ELF-1 stays put', () => {
+    goTo('power')
+    vi.advanceTimersByTime(1100)
+    const before = useMission.getState().state
+    expect(goTo('observe')).toBe(true)
+    vi.advanceTimersByTime(1100)
+    const m = useMission.getState()
+    expect(m.room).toBe('observe')
+    expect(m.state.location).toBe('power')
+    expect(m.state.mission.elapsed_min).toBe(before.mission.elapsed_min)
+    expect(m.state.resources.oxygen_units).toBe(before.resources.oxygen_units)
+    // back to the room ELF-1 is in: still free
+    goTo('power')
+    vi.advanceTimersByTime(1100)
+    expect(useMission.getState().room).toBe('power')
+    expect(useMission.getState().state.mission.elapsed_min).toBe(before.mission.elapsed_min)
+  })
+
   it('opens the console without a trip or door', () => {
     goTo('launch')
     expect(useMission.getState().room).toBe('launch')

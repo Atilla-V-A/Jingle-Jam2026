@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion'
+import { AnimatePresence, motion } from 'framer-motion'
 import { useCallback, useEffect, useState, type CSSProperties } from 'react'
 import { useCrew } from '../crew/CrewLayer'
 import { crewById } from '../crew/crew'
@@ -24,8 +24,34 @@ const STANDING: Record<string, { id: string; src: string; left: number; height: 
 
 function StandingCrew({ id, src, left, height }: { id: string; src: string; left: number; height: number }) {
   const c = crewById(id)
+  const line = useCrew((st) => (st.popup?.id === id && !st.talk && !st.next ? st.popup : null))
+  const playing = useNav((n) => n.screenGame || !!n.door)
   return (
     <div className="group absolute bottom-[10px]" style={{ left }}>
+      {/* their line, in a speech bubble by their head; a click opens the conversation */}
+      <AnimatePresence>
+        {line && !playing && (
+          <motion.button
+            key={line.key}
+            onClick={() => useCrew.setState({ talk: id, popup: null })}
+            initial={{ opacity: 0, scale: 0.6, y: 10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.8 }}
+            transition={{ type: 'spring', stiffness: 260, damping: 20 }}
+            style={{ bottom: height - 70, transformOrigin: '0% 100%', borderColor: c.color }}
+            className="absolute left-[62%] z-20 w-[300px] rounded-2xl border-2 bg-void/90 px-4 py-3 text-left shadow-[0_8px_24px_rgba(0,0,0,0.6)] backdrop-blur"
+            aria-live="polite"
+          >
+            <span className="block text-[12px] font-bold tracking-wider" style={{ color: c.color }}>
+              {c.name}
+            </span>
+            <span className="block text-[15px] leading-snug text-frost">{line.text}</span>
+            <span className="mt-1 block text-[11px] text-frost/50">click to talk</span>
+            {/* tail toward the mouth */}
+            <span aria-hidden className="absolute -bottom-[9px] left-5 h-4 w-4 rotate-45 border-b-2 border-r-2 bg-void/90" style={{ borderColor: c.color }} />
+          </motion.button>
+        )}
+      </AnimatePresence>
       <button
         onClick={() => useCrew.setState({ talk: id, popup: null })}
         aria-label={`Talk to ${c.name}`}

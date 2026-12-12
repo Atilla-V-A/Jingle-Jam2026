@@ -71,21 +71,21 @@ describe('travel', () => {
 })
 
 describe('full routes', () => {
-  it('best route: departs at 310 with 40 energy and 157.5 O₂', () => {
+  it('best route: departs at 280 with 40 energy and 172.5 O₂', () => {
     const r = previewPlan(createInitialState(), BEST)
     expect(r.failedAt).toBeNull()
-    expect(r.final.mission.elapsed_min).toBe(310)
+    expect(r.final.mission.elapsed_min).toBe(280)
     expect(r.final.resources.energy_units).toBe(40)
-    expect(r.final.resources.oxygen_units).toBe(157.5)
+    expect(r.final.resources.oxygen_units).toBe(172.5)
     expect(checkLaunch(r.final).ready).toBe(true)
   })
 
-  it('eco route: 335 min, more energy, less oxygen', () => {
+  it('eco route: 305 min, more energy, less oxygen', () => {
     const r = previewPlan(createInitialState(), ECO)
     expect(r.failedAt).toBeNull()
-    expect(r.final.mission.elapsed_min).toBe(335)
+    expect(r.final.mission.elapsed_min).toBe(305)
     expect(r.final.resources.energy_units).toBe(55)
-    expect(r.final.resources.oxygen_units).toBe(107.5)
+    expect(r.final.resources.oxygen_units).toBe(122.5)
     expect(checkLaunch(r.final).ready).toBe(true)
   })
 
@@ -106,13 +106,15 @@ describe('full routes', () => {
   it('depart sets arrival = sim time + 120', () => {
     const d = depart(previewPlan(createInitialState(), BEST).final)
     expect(d.mission.departed).toBe(true)
-    expect(d.arrival_time).toBe('2026-12-25T05:10:00.000Z')
+    expect(d.arrival_time).toBe('2026-12-25T04:40:00.000Z')
     expect(validateAction(d, 'spark', 'comms_fix').reasons).toContain('The capsule has already separated; the mission is over.')
   })
 
   it('depart refuses before requirements', () => {
     expect(() => depart(createInitialState())).toThrow()
-    const failing = checkLaunch(createInitialState()).items.filter((i) => !i.ok).map((i) => i.id)
+    const failing = checkLaunch(createInitialState())
+      .items.filter((i) => !i.ok)
+      .map((i) => i.id)
     expect(failing).toEqual(['module_power', 'module_life', 'module_attitude', 'module_dock', 'action_verify'])
   })
 })
@@ -175,9 +177,30 @@ describe('optional comms', () => {
   it('best route + comms at the end still launches, energy exactly at the minimum', () => {
     const r = previewPlan(createInitialState(), [...BEST, task('spark', 'comms_fix')])
     expect(r.failedAt).toBeNull()
-    expect(r.final.mission.elapsed_min).toBe(330)
+    expect(r.final.mission.elapsed_min).toBe(300)
     expect(r.final.resources.energy_units).toBe(30)
     expect(r.final.bots.find((b) => b.id === 'spark')!.battery_units).toBe(5)
     expect(checkLaunch(r.final).ready).toBe(true)
+  })
+})
+
+describe('free trip home', () => {
+  it('the way back to the launch room costs nothing once every job is done', async () => {
+    const { planRoute } = await import('./planner')
+    const { jobsDone, travelMinutes } = await import('./engine')
+    const s0 = createInitialState()
+    expect(jobsDone(s0)).toBe(false)
+    expect(travelMinutes(s0, 'power')).toBeGreaterThan(0)
+    // run the best route up to (not including) the final trip home
+    let s = s0
+    for (const st of planRoute(s0).steps) {
+      if ('travelTo' in st && jobsDone(s)) break
+      s = 'travelTo' in st ? applyTravel(s, st.travelTo).state : applyAction(s, st.botId, st.actionId).state
+    }
+    expect(jobsDone(s)).toBe(true)
+    expect(s.location).not.toBe('hab')
+    const home = applyTravel(s, 'hab').state
+    expect(home.mission.elapsed_min).toBe(s.mission.elapsed_min)
+    expect(home.resources.oxygen_units).toBe(s.resources.oxygen_units)
   })
 })
