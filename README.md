@@ -1,5 +1,5 @@
 # Aurora-26 · NOVA Mission Control 🎄🚀
-
+URL = https://jingle-jam.vercel.app/
 **Jingle Web Jam 2026 — Mission: Home for Christmas**
 
 24 December, 22:00 UTC. Four astronauts on Aurora-26 want to be home for Christmas, but the station's power, life support and attitude control have failed and the capsule can't separate. You are mission control on Earth, flying the repair drone **ELF-1** through the station with three micro-bots on board. Talk to **NOVA**, the station AI, move between rooms, assign bots to repairs and separate the capsule within 360 sim-minutes.
